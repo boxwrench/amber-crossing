@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#071019">
+    <title>Amber Crossing</title>
+  </head>
+  <body>
+    <main id="stage" aria-label="Animated animal crossing a dark riverbed">
+      <div id="viewport"></div>
+      <header class="scene-title">
+        <h1>Amber Crossing</h1>
+        <p>Drag to orbit · Scroll to zoom · <a href="https://github.com/boxwrench/amber-crossing#license-and-model-credits">Source and credits</a></p>
+      </header>
+      <p id="status" role="status">Loading fox model…</p>
+      <aside class="panel" aria-label="Scene controls">
+        <details id="settings" open>
+          <summary>Effect controls</summary>
+          <label class="model-picker" for="model">
+            <span>Model</span>
+            <span class="model-select">
+              <select id="model" disabled>
+                <option value="fox">Fox</option>
+                <option value="wolf">Gray wolf</option>
+              </select>
+            </span>
+          </label>
+          <div id="sliders"></div>
+          <label class="toggle"><input type="checkbox" id="footfalls" checked> Footfall effects</label>
+          <label class="toggle"><input type="checkbox" id="show-mesh"> Show source mesh</label>
+        </details>
+        <div class="transport">
+          <button id="play" type="button" disabled>Pause</button>
+          <button id="restart" type="button" disabled>Replay</button>
+          <button id="reset" type="button" disabled>Reset</button>
+        </div>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

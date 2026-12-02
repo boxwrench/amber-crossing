@@ -1,0 +1,270 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { pointVertex, pointFragment } from './point-shader.js';
+
+const MAX_POINTS = 72000;
+const FOX_SCALE = 0.027;
+const models = {
+  fox: {
+    file: 'fox.glb',
+    scale: FOX_SCALE,
+    strideLength: 80,
+    pawHeight: 3.5,
+    contactPhases: [0.06, 0.81, 0.63, 0.10],
+    tailZ: -58,
+    flankZ: -5,
+    flankHeight: 23,
+    flankWidth: 6,
+  },
+  wolf: {
+    file: 'gray-wolf.glb',
+    scale: 2.45,
+    strideLength: 0.525,
+    pawHeight: 0.022,
+    contactPhases: [0.52, 0.02, 0.75, 0.25],
+    tailZ: -0.66,
+    flankZ: -0.16,
+    flankHeight: 0.31,
+    flankWidth: 0.09,
+    pointParts: {
+      Fur: { fraction: 0.985, highlight: 0 },
+      Nose: { fraction: 0.004, highlight: 0 },
+      Eye_Amber: { fraction: 0.011, highlight: 0.45 },
+    },
+  },
+};
+const pawQuadrants = [
+  { side: -1, end: -1 },
+  { side:  1, end: -1 },
+  { side: -1, end:  1 },
+  { side:  1, end:  1 },
+];
+
+function makePointGeometry(geometry, pointCount) {
+  const { position, uv, color, skinIndex, skinWeight } = geometry.attributes;
+  const index = geometry.index;
+  const triangleCount = (index ? index.count : position.count) / 3;
+  const faces = [];
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  let area = 0;
+
+  for (let face = 0; face < triangleCount; face++) {
+    const start = face * 3;
+    const corners = [start, start + 1, start + 2].map((i) => index ? index.getX(i) : i);
+    a.fromBufferAttribute(position, corners[0]);
+    b.fromBufferAttribute(position, corners[1]).sub(a);
+    c.fromBufferAttribute(position, corners[2]).sub(a);
+    const weight = b.cross(c).length();
+    if (weight > 0) {
+      area += weight;
+      faces.push({ corners, area });
+    }
+  }
+
+  const geometryOut = new THREE.BufferGeometry();
+  function allocate(name, size) {
+    const buffer = new Float32Array(pointCount * size);
+    geometryOut.setAttribute(name, new THREE.BufferAttribute(buffer, size));
+    return buffer;
+  }
+  const bary = allocate('position', 3);
+  const uvSeed = allocate('aUvSeed', 4);
+  const attributes = ['A', 'B', 'C'].map((suffix) => ({
+    position: allocate(`aCorner${suffix}`, 3),
+    joints: allocate(`aJoints${suffix}`, 4),
+    weights: allocate(`aWeights${suffix}`, 4),
+  }));
+
+  const random = THREE.MathUtils.seededRandom;
+  random(3819);
+  for (let i = 0; i < pointCount; i++) {
+    const target = random() * area;
+    let low = 0;
+    let high = faces.length - 1;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (faces[mid].area < target) low = mid + 1;
+      else high = mid;
+    }
+
+    const s = Math.sqrt(random());
+    const t = random();
+    const weights = [1 - s, s * (1 - t), s * t];
+    bary.set(weights, i * 3);
+    let u = 0;
+    let v = 0;
+    let luminance = 0;
+    faces[low].corners.forEach((vertex, corner) => {
+      const out = attributes[corner];
+      out.position.set([position.getX(vertex), position.getY(vertex), position.getZ(vertex)], i * 3);
+      out.joints.set([skinIndex.getX(vertex), skinIndex.getY(vertex), skinIndex.getZ(vertex), skinIndex.getW(vertex)], i * 4);
+      out.weights.set([skinWeight.getX(vertex), skinWeight.getY(vertex), skinWeight.getZ(vertex), skinWeight.getW(vertex)], i * 4);
+      u += uv.getX(vertex) * weights[corner];
+      v += uv.getY(vertex) * weights[corner];
+      if (color) {
+        const value = 0.2126 * color.getX(vertex) + 0.7152 * color.getY(vertex) + 0.0722 * color.getZ(vertex);
+        luminance += value * weights[corner];
+      }
+    });
+    uvSeed.set([u, v, random(), luminance], i * 4);
+  }
+  return geometryOut;
+}
+
+export async function loadAnimal(kind) {
+  const model = models[kind];
+  const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${model.file}`);
+  const root = gltf.scene;
+  const meshes = [];
+  root.traverse((object) => {
+    if (object.isSkinnedMesh) meshes.push(object);
+  });
+  const [body] = meshes;
+  const walk = THREE.AnimationClip.findByName(gltf.animations, 'Walk');
+  root.scale.setScalar(model.scale);
+
+  const surface = new THREE.MeshBasicMaterial({
+    color: 0x11131a,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 2,
+  });
+
+  const bones = body.skeleton;
+  bones.computeBoneTexture();
+  const uniforms = {
+    uBones: { value: bones.boneMatrices.subarray(0, bones.bones.length * 16) },
+    uTime: { value: 0 },
+    uSize: { value: 1 },
+    uPixelRatio: { value: 1 },
+    uPulse: { value: 1 },
+    uEnergy: { value: 1 },
+    uColor: { value: new THREE.Color() },
+    uPatternScale: { value: model.scale / FOX_SCALE },
+  };
+  const ghostStrength = { value: 0 };
+  const vertexShader = pointVertex(bones.bones.length);
+
+  const parts = meshes.map((mesh) => {
+    const sourceMaterial = mesh.material;
+    mesh.material = surface;
+    mesh.frustumCulled = false;
+    const part = model.pointParts
+      ? model.pointParts[sourceMaterial.name]
+      : { fraction: 1, highlight: 0 };
+    if (!part) return { mesh, sourceMaterial };
+
+    const pointMaterial = {
+      uniforms: {
+        ...uniforms,
+        uBind: { value: mesh.bindMatrix },
+        uBindInverse: { value: mesh.bindMatrixInverse },
+        uFur: { value: sourceMaterial.map },
+        uHighlight: { value: part.highlight },
+      },
+      defines: mesh.geometry.hasAttribute('color') ? { VERTEX_MARKINGS: 1 } : {},
+      vertexShader,
+      fragmentShader: pointFragment,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    };
+    const geometry = makePointGeometry(mesh.geometry, Math.floor(MAX_POINTS * part.fraction));
+    const points = new THREE.Points(geometry, new THREE.ShaderMaterial(pointMaterial));
+    points.frustumCulled = false;
+    points.renderOrder = 2;
+
+    const ghostPoints = new THREE.Points(geometry, new THREE.ShaderMaterial({
+      ...pointMaterial,
+      uniforms: { ...pointMaterial.uniforms, uGhostLight: ghostStrength },
+      defines: { ...pointMaterial.defines, GHOST_LAYER: 1 },
+      // The opaque mesh occludes the main pass. This pass draws only occluded points.
+      depthFunc: THREE.GreaterDepth,
+    }));
+    ghostPoints.frustumCulled = false;
+    ghostPoints.renderOrder = 1;
+    mesh.add(ghostPoints, points);
+    return { mesh, sourceMaterial, geometry, points, ghostPoints, fraction: part.fraction };
+  });
+
+  const position = body.geometry.attributes.position;
+  const paws = pawQuadrants.map((paw, index) => ({
+    ...paw,
+    phase: model.contactPhases[index],
+    vertices: [],
+  }));
+  const tail = [];
+  const flank = [];
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const y = position.getY(i);
+    const z = position.getZ(i);
+    if (y < model.pawHeight) {
+      const paw = paws.find(({ side, end }) => side * x > 0 && end * z > 0);
+      if (paw) paw.vertices.push(i);
+    }
+    if (z < model.tailZ) tail.push(i);
+    else if (z < model.flankZ && y > model.flankHeight && Math.abs(x) > model.flankWidth) flank.push(i);
+  }
+
+  const mixer = new THREE.AnimationMixer(root);
+  mixer.clipAction(walk).play();
+  const vertex = new THREE.Vector3();
+  const contact = new THREE.Vector3();
+  let lastWalkTime = 0;
+
+  function pose(walkTime) {
+    root.position.z = walkTime * model.strideLength * model.scale / walk.duration;
+    mixer.setTime(walkTime % walk.duration);
+    root.updateMatrixWorld(true);
+    bones.update();
+  }
+
+  function update(time, walkTime, onStep) {
+    for (const paw of paws) {
+      const previousCycle = Math.floor(lastWalkTime / walk.duration - paw.phase);
+      const currentCycle = Math.floor(walkTime / walk.duration - paw.phase);
+      if (currentCycle <= previousCycle) continue;
+
+      // Sample the exact keyed touchdown even if a rendered frame went past it.
+      pose((currentCycle + paw.phase) * walk.duration);
+      contact.set(0, 0, 0);
+      for (const index of paw.vertices) contact.add(body.getVertexPosition(index, vertex));
+      contact.divideScalar(paw.vertices.length);
+      body.localToWorld(contact);
+      onStep(contact, paw.end > 0 ? 1 : 0.72);
+    }
+    pose(walkTime);
+    lastWalkTime = walkTime;
+    uniforms.uTime.value = time;
+  }
+
+  function apply(settings, pixelRatio, tint) {
+    uniforms.uSize.value = settings.size;
+    uniforms.uPixelRatio.value = pixelRatio;
+    uniforms.uEnergy.value = settings.energy;
+    uniforms.uPulse.value = settings.pulse;
+    uniforms.uColor.value.copy(tint);
+    ghostStrength.value = settings.ghostLight;
+    for (const { mesh, sourceMaterial, geometry, points, ghostPoints, fraction } of parts) {
+      mesh.material = settings.showMesh ? sourceMaterial : surface;
+      if (!points) continue;
+      geometry.setDrawRange(0, Math.floor(settings.density * fraction));
+      points.visible = !settings.showMesh;
+      ghostPoints.visible = points.visible && settings.ghostLight > 0;
+    }
+  }
+
+  function sampleSparkOrigin(seed, target) {
+    const fromTail = seed < 0.76;
+    const vertices = fromTail ? tail : flank;
+    const fraction = fromTail ? seed / 0.76 : (seed - 0.76) / 0.24;
+    body.getVertexPosition(vertices[Math.floor(fraction * vertices.length)], target);
+    body.localToWorld(target);
+  }
+
+  pose(0);
+  return { kind, root, update, apply, sampleSparkOrigin, reset: () => { lastWalkTime = 0; } };
+}
