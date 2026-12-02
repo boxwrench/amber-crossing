@@ -9,7 +9,7 @@ import { registry, toSceneSettings } from './effects/index.js';
 import { readStateFromLocation } from './ui/share.js';
 import { bootPlayground } from './ui/playground-boot.js';
 import { makeFloor } from './scene/floor.js';
-import { loadAnimal } from './scene/animal.js';
+import { loadAnimal, getModelManifest } from './scene/animal.js';
 import { makeSparkTrail } from './scene/spark-trail.js';
 import { makeFireflies } from './scene/fireflies.js';
 import { makeGrass } from './scene/grass.js';
@@ -91,13 +91,30 @@ async function start() {
   scene.add(floor.mesh, water.mesh, sparkTrail.points, fireflies.points, grass.points);
   const sharedState = readStateFromLocation(registry);
   const requestedKind = params.get('model') ?? sharedState?.model;
-  const initialKind = requestedKind === 'wolf' || requestedKind === 'fox' || requestedKind === 'cat' ? requestedKind : 'cat';
+  const initialKind = ['wolf', 'fox', 'cat', 'catwalk', 'cat-walk'].includes(requestedKind)
+    ? requestedKind
+    : 'cat';
   if (sharedState && sharedState.model !== initialKind) {
     sharedState.model = initialKind;
   }
   let animal = await loadAnimal(initialKind, dof, palette, renderer);
   const animals = new Map([[animal.kind, animal]]);
   scene.add(animal.root);
+
+  const modelNote = document.getElementById('model-note');
+  async function syncModelNote(kind) {
+    if (!modelNote) return;
+    try {
+      const manifest = await getModelManifest();
+      const entry = manifest.components.find((component) => (
+        component.id === kind || (component.selectors ?? []).includes(kind)
+      ));
+      modelNote.hidden = !entry?.nonCommercial;
+    } catch {
+      modelNote.hidden = true;
+    }
+  }
+  syncModelNote(animal.kind);
 
   let pixelRatio = 1;
   let time = 0;
@@ -230,6 +247,7 @@ async function start() {
       applyReproTime();
       scene.add(animal.root);
       playground.setModel(requested);
+      syncModelNote(requested);
       status.textContent = '';
     } catch (error) {
       console.error(error);
