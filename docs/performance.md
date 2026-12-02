@@ -5,8 +5,8 @@ laptop or a phone the two costs that matter are the number of points drawn and t
 number of pixels shaded. The runtime modules in `src/runtime/` keep both bounded
 without changing the look of the scene at the high tier.
 
-Everything is additive and optional. The demo runs exactly as before when no URL
-parameters are set, except that the pixel ratio is now adaptive.
+Adaptive quality runs by default. Pin a quality tier in the URL for predictable
+point density and resolution when comparing frames.
 
 ## Modules
 
@@ -17,12 +17,12 @@ parameters are set, except that the pixel ratio is now adaptive.
 | `src/runtime/bench.js` | `?bench=1` deterministic orbit benchmark. |
 | `src/runtime/visibility.js` | Tab-hidden pause and render-on-demand while paused. |
 
-`src/main.js` only imports these and calls them; every added line is marked
-`// runtime:` so it is easy to merge or remove.
+`src/main.js` connects these modules to the scene and updates each pass's pixel
+dimensions when the render scale changes.
 
 ## Adaptive quality controller
 
-`createQuality({ renderer, composer, bloom, onTier })` returns an object with:
+`createQuality({ renderer, composer })` returns an object with:
 
 - `.update(frameMs)` — call once per frame with the *unclamped* frame interval.
 - `.tier` — `'low'`, `'medium'` or `'high'`.
@@ -33,11 +33,11 @@ parameters are set, except that the pixel ratio is now adaptive.
 
 ### Decision loop
 
-1. Frame times are collected in a moving window of 45 frames.
+1. Evaluation starts after 16 active frames and uses up to 45 recent samples.
 2. The p75 of that window is compared with a 20 ms budget.
 3. **Step down** when p75 stays above 20 ms for 1.2 s, at most once every 1.5 s.
    A step first lowers the render scale (`1.0 → 0.85 → 0.7 → 0.55`); once the
-   scale is at the bottom, the tier drops and the scale returns to 1.0.
+   scale is at the bottom, the tier drops while the render scale stays at 0.55.
 4. **Step up** only when p75 stays below 14.4 ms (72% of budget) for 4 s, at
    most once every 2.5 s. A step first raises the scale; once the scale is
    back at 1.0, the tier rises.
@@ -49,9 +49,8 @@ frame was CPU- or GPU-bound, so it treats every over-budget frame the same.
 
 ### Tiers
 
-Tier changes call `onTier`, which in `src/main.js` scales the animal point
-density before it is passed to `animal.apply`. The user's **Point count** slider
-value is unchanged; the tier is a multiplier on top of it.
+`src/main.js` applies the tier's point-density multiplier to the requested
+**Point count** before passing it to the renderer.
 
 | Tier | Point density multiplier | Render scale range | Use |
 | --- | --- | --- | --- |
@@ -94,7 +93,7 @@ then prints a table and writes `window.__bench`:
 ```js
 {
   frames, durationMs,
-  avgMs, p50Ms, p95Ms, p99Ms, fps,
+  avgMs, p50Ms, p75Ms, p95Ms, p99Ms, fps,
   tier, renderScale
 }
 ```

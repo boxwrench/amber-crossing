@@ -57,11 +57,13 @@ const fragmentShader = /* glsl */ `
 export function makeFireflies(dof, palette) {
   const seeds = new Float32Array(COUNT * 4);
   const indices = new Float32Array(COUNT);
+  const random = THREE.MathUtils.seededRandom;
+  random(25421);
   for (let i = 0; i < COUNT; i++) {
-    seeds[i * 4 + 0] = Math.random();
-    seeds[i * 4 + 1] = Math.random();
-    seeds[i * 4 + 2] = Math.random();
-    seeds[i * 4 + 3] = Math.random();
+    seeds[i * 4 + 0] = random();
+    seeds[i * 4 + 1] = random();
+    seeds[i * 4 + 2] = random();
+    seeds[i * 4 + 3] = random();
     indices[i] = i;
   }
   const geometry = new THREE.BufferGeometry();
