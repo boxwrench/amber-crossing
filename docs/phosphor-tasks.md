@@ -41,12 +41,27 @@ panel working. Check the result in a screenshot at a fixed camera before moving 
 
 ## Phase 3: larger pieces
 
-- [ ] **12. Mist pass.** Half-res full-screen pass adding faint light around the animal
-      and footfalls, plus horizon haze (`1 - exp(-dist/k)`).
-- [ ] **13. Water and reflection.** Reflection target for a stream band, faded with
-      `exp(-y/0.16)`, with flashing glints and ripples.
+- [x] **12. Mist pass.** Implemented in `src/scene/atmosphere.js` as a half-res full-screen
+      pass: horizon haze plus a pool of light and footfall glow under the animal, composited
+      over the scene. Exposed as the registry effect `mist` (haze slider, off by default).
+- [x] **13. Water and reflection.** Implemented in `src/scene/water.js`: a `Reflector` stream
+      band with a grazing-angle fade, animated distortion, and footfall ripple rings. Exposed
+      as the registry effect `water` (reflection strength slider, off by default).
 - [ ] **14. Trees and canopy.** Point-strand trunks and leaf clusters, thinned at a distance.
       Only if the scene still feels empty after the above.
+
+## Control surface
+
+- [x] Registry-driven playground panel: per-effect on/off switches, colour-and-text cost
+      badges, expandable descriptions, sliders generated from `src/effects/index.js`,
+      dependency enforcement with visible messages, and always-on core effects (surface,
+      palette, gait) that stay available.
+- [x] Presets: Phosphor look, Minimal, Low power, Cinematic and Reset. Low power enables
+      only low-cost effects and pins the adaptive quality tier to low.
+- [x] Copy link / Copy config with URL-hash state restore; unknown ids and malformed hashes
+      are ignored safely, and `scripts/ui-check.mjs` covers the round-trips.
+- [x] Mobile bottom sheet under ~680 px, starting collapsed; labels, `aria-expanded`,
+      live regions, visible focus, >= 4.5:1 contrast and reduced-motion behaviour.
 
 ## Cross-cutting checks
 

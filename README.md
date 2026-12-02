@@ -1,6 +1,6 @@
 # Amber Crossing
 
-A real-time Three.js demo of a fox and a gray wolf made of light. Pick a model, orbit the scene, and tune the points, depth of field, grass, fireflies, and film grade while the animal walks.
+A real-time Three.js demo of a fox and a gray wolf made of light. Pick a model, orbit the scene, and tune the points, depth of field, grass, fireflies, mist, water and film grade while the animal walks. Every control comes from the live effect registry, and the whole state can be shared as a link.
 
 [**Open the interactive demo**](https://boxwrench.github.io/amber-crossing/)
 
@@ -21,32 +21,38 @@ Open the local URL Vite prints. Run `npm run build` to generate the static site 
 
 ## Controls
 
+The panel is generated from the effect registry in `src/effects/index.js`. Each effect has an on/off switch, a cost badge (**low**, **medium** or **high**) and a short description; choose **Details** for the longer explanation. Sliders are created from the registry too, so every effect exposes exactly the parameters the scene consumes. Turning an effect off zeroes its settings, so it adds no pass, draw or uniform work while disabled. If an effect needs another one, the panel switches the dependency on and says so in the status line.
+
 | Control | What it does |
 | --- | --- |
 | **Model** | Switch between the original low-poly fox and the more detailed gray wolf. |
-| **Point count**, **Point size**, **Brightness**, **Bloom**, **Pulse amount**, **Hue** | Tune the point rendering and glow. |
-| **Aperture** | Blur points away from the focus distance. At zero depth of field is off. |
-| **Grade** | Chromatic aberration, vignette, black point, and grain. At zero the grade is off. |
-| **Spark trail** | Change how many pinpoints peel off from the tail and flank. At zero the trail is off. |
-| **Ghost light** | Reveal faint points from the far side of the animal. At zero the effect is off. |
-| **Eyes** | Bright eye glints cut out of the occluder. At zero the eyes are off. |
-| **Fireflies** | Slow drifting accent points around the animal. At zero they are off. |
-| **Grass** | Instanced point strands that sway around the animal. At zero the grass is off. |
-| **Animal light** | Brighten the ground and grass near the animal. At zero the effect is off. |
-| **Accent** | How often points pick the accent colour. At zero every point uses the base hue. |
-| **Walk speed**, **Footfall effects** | Change the gait speed and toggle the paw prints and ripples. |
+| **Point surface** | Point count, point size, brightness and pulse. Always on. |
+| **Palette** | The base hue shared by points, sparks, floor and grass. Always on. |
+| **Depth of field** | Aperture, focused on the head. Also drives the spark trail, ghost light, eye glints and fireflies through the shared helper. |
+| **Bloom** | Full-screen glow. At zero the pass is disabled. |
+| **Film grade** | Chromatic aberration, vignette, black point and grain. At zero the pass is disabled. |
+| **Spark trail**, **Ghost light**, **Eye glints**, **Accent palette** | Tail and flank sparks, far-side points, eye glints and accent-coloured highlights. |
+| **Fireflies**, **Grass**, **Animal light** | Drifting points, swaying dotted blades and the light pool under the animal. |
+| **Mist / atmosphere**, **Water reflections** | Optional horizon haze and stream reflections. Off by default. |
+| **Walk cycle** | Walk speed. Always on. |
+| **Footfall effects** | Paw prints and ripples in the floor, mist and water. |
+| **Fixed head** | Hold the head in the walk pose instead of turning toward the camera. |
 | **Show source mesh** | Inspect the rigged model and walk cycle. |
-| **Fixed head** | Stop the head from turning toward the camera. |
 
-Drag to orbit and scroll or pinch to zoom. Use **Pause** to compare settings on the same frame, **Replay** to restart the walk, **Close** for a low shot at the head, or **Reset** to restore the defaults and camera.
+Presets apply a whole state at once: **Phosphor look** (the shipped defaults), **Minimal** (points only), **Low power** (only low-cost effects at reduced density; pins the quality tier to low), **Cinematic** and **Reset**. **Copy link** copies a URL whose hash restores the exact state on reload, and **Copy config (JSON)** copies the state as JSON. Unknown ids and malformed hashes are ignored safely.
 
-For reproducible screenshots, append `?yaw=&h=&d=&ty=&t=&pause=1&model=fox|wolf` to the URL to set the camera azimuth, height, distance, target height, walk time, paused state, and model.
+On screens under about 680 px the panel starts collapsed as a bottom sheet with an **Effects** tab, so it does not cover the animal. The **Quality** line in the panel shows the active adaptive tier and render scale; add `?stats=1` for the floating fps, millisecond and point-count readout.
+
+Drag to orbit and scroll or pinch to zoom. Use **Pause** to compare settings on the same frame, **Replay** to restart the walk, **Close** for a low shot at the head, or **Reset** to restore the camera.
+
+For reproducible screenshots, append `?yaw=&h=&d=&ty=&t=&pause=1&model=fox|wolf&quality=high` to the URL to set the camera azimuth, height, distance, target height, walk time, paused state, model and quality tier.
 
 ## Project layout
 
 ```text
 src/
-  main.js              Scene setup, camera, model switching, and playback
+  main.js              Scene setup, camera, model switching, playback, and settings
+  effects/index.js     Live effect registry: ids, costs, params and dependencies
   scene/
     animal.js          GLB loading, skinning data, gait, eye glints, and head-look
     point-shader.js    Glowing points and the ghost-light pass
@@ -54,12 +60,22 @@ src/
     floor.js           Dot-lattice ground, paw prints, and ripples
     fireflies.js       Drifting accent points
     grass.js           Instanced swaying grass strands
+    atmosphere.js      Half-resolution horizon haze and ground pool
+    water.js           Stream reflection band and footfall ripples
     dof.js             Shared circle-of-confusion helper
     palette.js         Base, hot, and accent colours
     occluder.js        Skinned near-black occluder with a fresnel rim
     grade.js           Film grade pass
+  runtime/
+    quality.js         Adaptive tier and render-scale controller
+    stats.js           Optional floating stats strip
+    bench.js           Deterministic orbit benchmark
+    visibility.js      Tab-hidden pause and render-on-demand
   ui/
-    controls.js        Slider ranges and defaults
+    playground.js      Registry-driven panel and dependency enforcement
+    playground-boot.js Wires the playground into index.html
+    presets.js         Preset data and state normalisation
+    share.js           URL-hash encode/decode and copy buttons
     style.css          Demo layout and controls
 public/models/         GLB models and their attribution files
 docs/media/            README artwork
