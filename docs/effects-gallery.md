@@ -245,7 +245,7 @@ Instanced point strands fill a disc around the animal and fade out at its edge. 
 
 Places dotted trees and leaf clusters around the path.
 
-Up to twelve point-strand trees stand in a loose ring beyond the grass: a leaning trunk, branch strands and soft leaf blobs that breathe in a slow two-sine wind. Far trees are thinned and their survivors brightened, and off-screen points are culled in the vertex shader.
+Fifteen point-strand trees stand in a loose arc beyond the grass: dense leaning trunks with flared bases, branch strands and soft leaf clusters that breathe in a slow two-sine wind. Far trees are thinned and their survivors brightened, and off-screen points are culled in the vertex shader.
 
 | Without | With |
 | --- | --- |
