@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { pointVertex, pointFragment } from './point-shader.js';
 import { makeOccluderMaterial } from './occluder.js';
 import { dofGlsl } from './dof.js';
@@ -249,8 +250,8 @@ function makePointGeometry(geometry, pointCount) {
       out.position.set([position.getX(vertex), position.getY(vertex), position.getZ(vertex)], i * 3);
       out.joints.set([skinIndex.getX(vertex), skinIndex.getY(vertex), skinIndex.getZ(vertex), skinIndex.getW(vertex)], i * 4);
       out.weights.set([skinWeight.getX(vertex), skinWeight.getY(vertex), skinWeight.getZ(vertex), skinWeight.getW(vertex)], i * 4);
-      u += uv.getX(vertex) * weights[corner];
-      v += uv.getY(vertex) * weights[corner];
+      u += uv ? uv.getX(vertex) * weights[corner] : 0;
+      v += uv ? uv.getY(vertex) * weights[corner] : 0;
       if (color) {
         const value = 0.2126 * color.getX(vertex) + 0.7152 * color.getY(vertex) + 0.0722 * color.getZ(vertex);
         luminance += value * weights[corner];
@@ -265,7 +266,9 @@ export async function loadAnimal(kind, dof, palette) {
   const model = await resolveModel(kind);
   let gltf;
   try {
-    gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${model.file}`);
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    gltf = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${model.file}`);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(`Could not load ${model.file}: ${detail}`);

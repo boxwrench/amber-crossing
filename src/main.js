@@ -91,7 +91,7 @@ async function start() {
   scene.add(floor.mesh, water.mesh, sparkTrail.points, fireflies.points, grass.points);
   const sharedState = readStateFromLocation(registry);
   const requestedKind = params.get('model') ?? sharedState?.model;
-  const initialKind = requestedKind === 'wolf' || requestedKind === 'fox' ? requestedKind : 'fox';
+  const initialKind = requestedKind === 'wolf' || requestedKind === 'fox' || requestedKind === 'cat' ? requestedKind : 'cat';
   if (sharedState && sharedState.model !== initialKind) {
     sharedState.model = initialKind;
   }
@@ -153,7 +153,7 @@ async function start() {
   let settings;
   const { playground } = bootPlayground({
     registry,
-    initial: sharedState,
+    initial: { ...(sharedState ?? {}), model: initialKind },
     onChange: (state) => {
       settings = toSceneSettings(state);
       let resized = false;

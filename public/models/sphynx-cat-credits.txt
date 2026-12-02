@@ -1,0 +1,14 @@
+Sphynx Cat - Rigged & Animated (10 Anims)
+https://sketchfab.com/3d-models/none-0b86bde7a8b64fd7a459035b339a790f
+
+Model, rig and animation by Animal Animator, CC BY 4.0
+https://sketchfab.com/3d-models/none-0b86bde7a8b64fd7a459035b339a790f
+https://creativecommons.org/licenses/by/4.0/
+
+Checked: 2026-12-02
+
+The bundled GLB is re-compressed. Geometry, the single skin and the
+Cat_Idle, Cat_Walk, Cat_Trot and Cat_Gallop_Run clips are kept; the
+other eight clips were removed. All textures except one base-colour
+map were removed, and that map was resized to 512 px. Meshopt and
+KHR mesh quantization were applied for size.
