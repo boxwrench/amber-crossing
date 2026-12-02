@@ -2,7 +2,12 @@
 // No slider list is hand-written here: switches, badges, disclosures and
 // sliders are all generated from each effect's `meta`.
 
-import { presets as builtinPresets, resolvePreset, normalizeState } from './presets.js';
+import {
+  presets as builtinPresets,
+  resolvePreset,
+  normalizeState,
+  defaultFlags,
+} from './presets.js';
 
 function element(tag, className) {
   const node = document.createElement(tag);
@@ -213,6 +218,7 @@ export function createPlayground({
     const resolved = resolvePreset(preset, registry);
     state.enabled = resolved.enabled;
     state.params = resolved.params;
+    if (preset.id === 'reset') state.flags = { ...defaultFlags };
     state.preset = preset.id;
     renderAll();
     announceText(`${preset.name} applied.`);

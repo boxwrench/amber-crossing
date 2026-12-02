@@ -9,7 +9,7 @@
 export const presets = [
   {
     id: 'phosphor',
-    name: 'Amber',
+    name: 'Phosphor look',
     hint: 'Amber points, warm glints, and a softly lit riverbed.',
     enabled: 'defaults',
     params: {},
@@ -17,18 +17,18 @@ export const presets = [
   {
     id: 'minimal',
     name: 'Minimal',
-    hint: 'Points only: every effect off.',
+    hint: 'Points only: every optional effect off.',
     enabled: [],
     params: {},
   },
   {
     id: 'low-power',
     name: 'Low power',
-    hint: 'Only low-cost effects, with reduced density settings.',
-    enabled: ['fireflies', 'eyes', 'spark-trail'],
+    hint: 'Only low-cost effects at reduced density; pins quality to low.',
+    enabled: '*',
+    onlyCost: 'low',
     params: {
       surface: { density: 22000, size: 1.35 },
-      fireflies: { fireflies: 0.3 },
     },
   },
   {
@@ -47,7 +47,7 @@ export const presets = [
   },
   {
     id: 'reset',
-    name: 'Defaults',
+    name: 'Reset',
     hint: 'Back to the shipped defaults.',
     enabled: 'defaults',
     params: {},
@@ -125,7 +125,8 @@ export function resolvePreset(preset, registry) {
   const byId = metasById(registry);
   const enabled = {};
   if (preset && preset.enabled === '*') {
-    for (const id of byId.keys()) enabled[id] = true;
+    const onlyCost = preset.onlyCost;
+    for (const [id, meta] of byId) enabled[id] = !onlyCost || meta.cost === onlyCost;
   } else if (preset && preset.enabled === 'defaults') {
     for (const [id, meta] of byId) enabled[id] = Boolean(meta.defaultEnabled);
   } else if (preset && Array.isArray(preset.enabled)) {
