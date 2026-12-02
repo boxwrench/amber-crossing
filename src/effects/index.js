@@ -42,7 +42,7 @@ const effects = [
     params: [parameter('fireflies', 'Firefly density', 0, 1, 0.05, 0.6)] },
   { id: 'grass', name: 'Grass', cost: 'medium',
     description: 'Places swaying dotted blades across the ground.',
-    params: [parameter('grass', 'Grass intensity', 0, 1, 0.05, 0.5)] },
+    params: [parameter('grass', 'Grass intensity', 0, 1, 0.05, 0.8)] },
   { id: 'animal-light', name: 'Animal light', cost: 'low',
     description: 'Brightens the ground and grass around the animal.',
     params: [parameter('animalLight', 'Animal light', 0, 1, 0.05, 0.6)] },
