@@ -9,9 +9,9 @@
 export const presets = [
   {
     id: 'phosphor',
-    name: 'Phosphor look',
-    hint: 'Every effect on, default settings.',
-    enabled: '*',
+    name: 'Amber',
+    hint: 'Amber points, warm glints, and a softly lit riverbed.',
+    enabled: 'defaults',
     params: {},
   },
   {
@@ -25,33 +25,36 @@ export const presets = [
     id: 'low-power',
     name: 'Low power',
     hint: 'Only low-cost effects, with reduced density settings.',
-    enabled: ['grade', 'bloom', 'occluder'],
-    onlyCost: 'low',
+    enabled: ['fireflies', 'eyes', 'spark-trail'],
     params: {
-      grade: { amount: 0.4 },
-      bloom: { strength: 0.5 },
-      occluder: { rim: 0.35 },
+      surface: { density: 22000, size: 1.35 },
+      fireflies: { fireflies: 0.3 },
     },
   },
   {
     id: 'cinematic',
     name: 'Cinematic',
-    hint: 'Depth of field, grade and extra bloom.',
-    enabled: ['depth-of-field', 'grade', 'bloom'],
+    hint: 'Soft depth of field, water reflections, and dim ground haze.',
+    enabled: ['depth-of-field', 'grade', 'bloom', 'stream-reflections', 'ground-haze',
+      'ghost-light', 'eyes', 'spark-trail', 'fireflies', 'grass', 'animal-light', 'accent'],
     params: {
-      'depth-of-field': { aperture: 0.7 },
-      grade: { amount: 0.8 },
-      bloom: { strength: 1.4 },
+      'depth-of-field': { aperture: 3.4 },
+      grade: { grade: 0.65 },
+      bloom: { bloom: 0.8 },
+      'animal-light': { animalLight: 0.3 },
+      'ground-haze': { haze: 0.25 },
     },
   },
   {
     id: 'reset',
-    name: 'Reset',
+    name: 'Defaults',
     hint: 'Back to the shipped defaults.',
     enabled: 'defaults',
     params: {},
   },
 ];
+
+export const defaultFlags = { footfalls: true, showMesh: false, fixedHead: false };
 
 function metasById(registry) {
   return new Map(registry.map((entry) => [entry.meta.id, entry.meta]));
@@ -66,7 +69,7 @@ export function normalizeState(state, registry) {
   const enabled = {};
   const params = {};
   for (const { meta } of registry) {
-    enabled[meta.id] = Boolean(
+    enabled[meta.id] = meta.alwaysEnabled || Boolean(
       source.enabled && Object.prototype.hasOwnProperty.call(source.enabled, meta.id)
         ? source.enabled[meta.id]
         : meta.defaultEnabled,
@@ -83,6 +86,9 @@ export function normalizeState(state, registry) {
     enabled,
     params,
     model: typeof source.model === 'string' ? source.model : 'fox',
+    flags: Object.fromEntries(Object.entries(defaultFlags).map(([key, value]) => [
+      key, typeof source.flags?.[key] === 'boolean' ? source.flags[key] : value,
+    ])),
     preset: typeof source.preset === 'string' ? source.preset : 'custom',
   };
 }
@@ -91,13 +97,14 @@ export function defaultState(registry) {
   const state = normalizeState({}, registry);
   delete state.model;
   delete state.preset;
+  delete state.flags;
   return state;
 }
 
 export function withDependencies(enabled, registry) {
   const byId = metasById(registry);
   const next = {};
-  for (const id of byId.keys()) next[id] = Boolean(enabled[id]);
+  for (const [id, meta] of byId) next[id] = meta.alwaysEnabled || Boolean(enabled[id]);
   let changed = true;
   while (changed) {
     changed = false;

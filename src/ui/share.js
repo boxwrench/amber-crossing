@@ -2,7 +2,7 @@
 // The pure encode/decode/replace helpers are DOM-free where possible so they
 // can run under plain Node in scripts/ui-check.mjs.
 
-import { normalizeState } from './presets.js';
+import { defaultFlags, normalizeState } from './presets.js';
 
 function toBase64Url(text) {
   const bytes = new TextEncoder().encode(text);
@@ -51,7 +51,13 @@ export function diffState(state, registry) {
   if (Object.keys(params).length > 0) diff.p = params;
 
   if (state.model && state.model !== 'fox') diff.m = state.model;
-  if (state.preset && state.preset !== 'default') diff.pr = state.preset;
+  if (state.preset && !['default', 'custom'].includes(state.preset)) diff.pr = state.preset;
+  const flags = {};
+  for (const [key, defaultValue] of Object.entries(defaultFlags)) {
+    const active = state.flags?.[key];
+    if (typeof active === 'boolean' && active !== defaultValue) flags[key] = active;
+  }
+  if (Object.keys(flags).length > 0) diff.f = flags;
   return diff;
 }
 
@@ -104,6 +110,7 @@ export function decodeState(encoded, registry) {
       enabled,
       params,
       model: typeof data.m === 'string' ? data.m : undefined,
+      flags: data.f,
       preset: typeof data.pr === 'string' ? data.pr : undefined,
     },
     registry,
@@ -122,19 +129,20 @@ export function readStateFromLocation(registry, locationObject) {
 
 export function replaceHash(state, registry) {
   if (typeof history === 'undefined' || typeof location === 'undefined') return null;
-  const url = new URL(location.href);
-  const hash = encodeState(state, registry);
-  url.hash = hash === '' ? '' : hash.replace(/^#/, '');
-  history.replaceState(null, '', url.toString());
-  return url.toString();
+  const url = shareUrl(state, registry, location);
+  history.replaceState(history.state, '', url);
+  return url;
 }
 
 export function shareUrl(state, registry, locationObject) {
   const location_ =
     locationObject ?? (typeof location !== 'undefined' ? location : null);
-  const base = location_ ? `${location_.origin}${location_.pathname}` : '';
   const hash = encodeState(state, registry);
-  return hash ? `${base}${hash}` : base;
+  if (!location_) return hash;
+  const url = new URL(`${location_.pathname}${location_.search ?? ''}`, location_.origin);
+  url.searchParams.delete('model');
+  url.hash = hash;
+  return url.href;
 }
 
 export async function copyText(text) {
@@ -201,7 +209,7 @@ export function wireShareButtons({
     jsonButton.addEventListener('click', async () => {
       const config = normalizeState(getState(), registry);
       const ok = await copyText(JSON.stringify(config, null, 2));
-      report(ok ? 'Copied config.' : 'Copy failed. Select the JSON below instead.');
+      report(ok ? 'Copied config.' : 'Could not access the clipboard.');
     });
   }
 }

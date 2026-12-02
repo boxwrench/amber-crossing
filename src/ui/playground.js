@@ -89,6 +89,11 @@ export function createPlayground({
     input.addEventListener('input', () => {
       state.params[meta.id][spec.key] = input.valueAsNumber;
       state.preset = 'custom';
+      if (!state.enabled[meta.id] && input.valueAsNumber > 0) {
+        state.enabled[meta.id] = true;
+        enableWithRequirements(meta.id, false);
+        renderAll();
+      }
       update();
       emit();
     });
@@ -113,7 +118,8 @@ export function createPlayground({
     checkbox.checked = Boolean(state.enabled[meta.id]);
     const nameText = element('span', 'effect-name-text');
     nameText.textContent = meta.name;
-    nameLabel.append(checkbox, nameText);
+    if (!meta.alwaysEnabled) nameLabel.append(checkbox);
+    nameLabel.append(nameText);
 
     const badge = element('span', `badge badge-${meta.cost}`);
     badge.textContent = meta.cost;
@@ -124,28 +130,12 @@ export function createPlayground({
     const description = element('p', 'effect-desc');
     description.textContent = meta.description;
 
-    const moreToggle = element('button', 'more-toggle');
-    moreToggle.type = 'button';
-    moreToggle.textContent = 'What is this';
-    const moreBodyId = `fx-${meta.id}-about`;
-    moreToggle.setAttribute('aria-expanded', 'false');
-    moreToggle.setAttribute('aria-controls', moreBodyId);
-    const moreBody = element('p', 'effect-more-body');
-    moreBody.id = moreBodyId;
-    moreBody.textContent = meta.longDescription || meta.description;
-    moreBody.hidden = true;
-    moreToggle.addEventListener('click', () => {
-      const open = moreToggle.getAttribute('aria-expanded') === 'true';
-      moreToggle.setAttribute('aria-expanded', String(!open));
-      moreBody.hidden = open;
-    });
-
     const params = element('div', 'effect-params');
     const paramRefs = (meta.params || []).map((spec) => buildParam(meta, spec, params));
 
     const hint = element('p', 'effect-hint');
 
-    section.append(head, description, moreToggle, moreBody, params, hint);
+    section.append(head, description, params, hint);
     mount.append(section);
     refs.set(meta.id, { meta, section, checkbox, hint, paramRefs });
   }
