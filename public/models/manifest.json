@@ -8,10 +8,9 @@
       "selectors": ["cat"],
       "clip": "Cat_Walk",
       "scale": 3.9,
+      "fitLength": 3.94,
       "calibration": {
-        "strideLength": 0.6,
         "pawHeight": 0.05,
-        "contactPhases": [0.482, 0.993, 0.78, 0.28],
         "tailZ": -0.2,
         "flankZ": 0.2,
         "flankHeight": 0.22,

@@ -60,8 +60,10 @@ function normalizeModel(entry) {
   if (typeof entry.file !== 'string' || !entry.file) {
     throw new Error(`Model "${entry.id}" has no GLB file name.`);
   }
-  if (!isFiniteNumber(entry.scale) || entry.scale <= 0) {
-    throw new Error(`Model "${entry.id}" has an invalid scale; expected a positive number.`);
+  const hasScale = isFiniteNumber(entry.scale) && entry.scale > 0;
+  const hasFitLength = isFiniteNumber(entry.fitLength) && entry.fitLength > 0;
+  if (!hasScale && !hasFitLength) {
+    throw new Error(`Model "${entry.id}" has no valid scale or fitLength; expected a positive number.`);
   }
   if (typeof entry.clip !== 'string' || !entry.clip) {
     throw new Error(`Model "${entry.id}" has no walk clip name.`);
@@ -71,14 +73,23 @@ function normalizeModel(entry) {
   if (!calibration || typeof calibration !== 'object') {
     throw new Error(`Model "${entry.id}" is missing its gait calibration.`);
   }
-  const gaitFields = ['strideLength', 'pawHeight', 'tailZ', 'flankZ', 'flankHeight', 'flankWidth'];
+  const gaitFields = ['tailZ', 'flankZ', 'flankHeight', 'flankWidth'];
   if (gaitFields.some((field) => !isFiniteNumber(calibration[field]))) {
     throw new Error(`Model "${entry.id}" has incomplete gait calibration.`);
   }
+  if (calibration.strideLength !== undefined && !isFiniteNumber(calibration.strideLength)) {
+    throw new Error(`Model "${entry.id}" has an invalid strideLength; expected a number.`);
+  }
+  if (calibration.pawHeight !== undefined && !isFiniteNumber(calibration.pawHeight)) {
+    throw new Error(`Model "${entry.id}" has an invalid pawHeight; expected a number.`);
+  }
   if (
-    !Array.isArray(calibration.contactPhases)
-    || calibration.contactPhases.length !== 4
-    || calibration.contactPhases.some((phase) => !isFiniteNumber(phase))
+    calibration.contactPhases !== undefined
+    && (
+      !Array.isArray(calibration.contactPhases)
+      || calibration.contactPhases.length !== 4
+      || calibration.contactPhases.some((phase) => !isFiniteNumber(phase))
+    )
   ) {
     throw new Error(`Model "${entry.id}" needs four numeric contact phases (one per paw).`);
   }
@@ -120,10 +131,11 @@ function normalizeModel(entry) {
     id: entry.id,
     file: entry.file,
     scale: entry.scale,
+    fitLength: entry.fitLength,
     clip: entry.clip,
-    strideLength: calibration.strideLength,
-    pawHeight: calibration.pawHeight,
-    contactPhases: calibration.contactPhases,
+    strideLength: calibration.strideLength ?? null,
+    pawHeight: calibration.pawHeight ?? null,
+    contactPhases: calibration.contactPhases ?? null,
     tailZ: calibration.tailZ,
     flankZ: calibration.flankZ,
     flankHeight: calibration.flankHeight,
@@ -155,6 +167,125 @@ const pawQuadrants = [
   { side: -1, end:  1 },
   { side:  1, end:  1 },
 ];
+
+function findBone(bones, name) {
+  const normalized = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return bones.bones.find((bone) => bone.name.toLowerCase() === name.toLowerCase())
+    ?? bones.bones.find((bone) => bone.name.toLowerCase().replace(/[^a-z0-9]/g, '') === normalized);
+}
+
+function findPawBones(bones) {
+  const sides = ['L', 'R'];
+  const fronts = sides.map((side) => bones.bones.find((bone) => new RegExp(`^hand[^a-z]*${side}$`, 'i').test(bone.name)));
+  const hinds = sides.map((side) => bones.bones.find((bone) => new RegExp(`^foot[^a-z]*${side}$`, 'i').test(bone.name)));
+  const paws = [...fronts, ...hinds];
+  return paws.every(Boolean) ? paws : [];
+}
+
+// Sample the walk clip once to recover the model's animated size, ground level
+// and gait. The clip is the source of truth: stride comes from the no-slip body
+// advance implied by each paw's stance travel, and touchdown phases come from
+// the forward extreme of each paw relative to the hips.
+function analyzeWalkClip(mixer, walk, root, bones, body) {
+  const duration = walk.duration;
+  const bounds = new THREE.Box3();
+  const vertex = new THREE.Vector3();
+  for (let frame = 0; frame < 6; frame++) {
+    mixer.setTime((frame / 6) * duration);
+    root.updateMatrixWorld(true);
+    bones.update();
+    const position = body.geometry.attributes.position;
+    for (let i = 0; i < position.count; i++) {
+      body.getVertexPosition(i, vertex);
+      body.localToWorld(vertex);
+      bounds.expandByPoint(vertex);
+    }
+  }
+  const size = bounds.getSize(new THREE.Vector3());
+
+  const pawBones = findPawBones(bones);
+  const hipsBone = findBone(bones, 'hips');
+  let strideLength = null;
+  let contactPhases = null;
+  if (pawBones.length === 4 && hipsBone) {
+    const samples = 128;
+    const relative = pawBones.map(() => new Float32Array(samples + 1));
+    const hipsZ = new Float32Array(samples + 1);
+    const hipsPosition = new THREE.Vector3();
+    const pawPosition = new THREE.Vector3();
+    for (let i = 0; i <= samples; i++) {
+      mixer.setTime((i / samples) * duration);
+      root.updateMatrixWorld(true);
+      bones.update();
+      hipsBone.getWorldPosition(hipsPosition);
+      hipsZ[i] = hipsPosition.z;
+      for (let paw = 0; paw < 4; paw++) {
+        pawBones[paw].getWorldPosition(pawPosition);
+        relative[paw][i] = pawPosition.z - hipsPosition.z;
+      }
+    }
+
+    const forwardExtreme = (values) => {
+      let maxIndex = 0;
+      for (let i = 1; i <= samples; i++) if (values[i] > values[maxIndex]) maxIndex = i;
+      const index = maxIndex % samples;
+      const previous = values[(index - 1 + samples) % samples];
+      const next = values[(index + 1) % samples];
+      const denominator = previous - 2 * values[index] + next;
+      let offset = 0;
+      if (Math.abs(denominator) > 1e-12) offset = 0.5 * (previous - next) / denominator;
+      offset = Math.max(-0.5, Math.min(0.5, offset));
+      return (((index + offset) / samples) % 1 + 1) % 1;
+    };
+    const phases = relative.map(forwardExtreme);
+
+    const net = hipsZ[samples] - hipsZ[0];
+    if (Math.abs(net) > 1e-4 * Math.max(1e-6, size.z)) {
+      // Root motion is baked into the clip; the loader does not bake it out,
+      // so fall back to the manifest stride instead of double-moving the body.
+      strideLength = null;
+    } else {
+      let travel = 0;
+      let stanceTime = 0;
+      for (let paw = 0; paw < 4; paw++) {
+        const values = relative[paw];
+        let maxIndex = 0;
+        for (let i = 1; i <= samples; i++) if (values[i] > values[maxIndex]) maxIndex = i;
+        const start = maxIndex % samples;
+        let minIndex = start;
+        for (let k = 1; k < samples; k++) {
+          const index = (start + k) % samples;
+          if (values[index] < values[minIndex]) minIndex = index;
+        }
+        const steps = (minIndex - start + samples) % samples;
+        const distance = values[start] - values[minIndex];
+        if (distance > 0 && steps > 0) {
+          travel += distance;
+          stanceTime += (steps / samples) * duration;
+        }
+      }
+      if (stanceTime > 0) strideLength = duration * travel / stanceTime;
+    }
+
+    // The manifest quadrants are keyed off bind-pose X/Z signs, so map each
+    // measured phase onto the quadrant its paw bone occupies in bind space.
+    const bindPositions = pawBones.map((bone) => {
+      const index = bones.bones.indexOf(bone);
+      const matrix = new THREE.Matrix4().copy(bones.boneInverses[index]).invert();
+      return new THREE.Vector3().setFromMatrixPosition(matrix);
+    });
+    contactPhases = pawQuadrants.map((quadrant) => {
+      const match = bindPositions.findIndex((position) => {
+        const side = Math.sign(position.x) || quadrant.side;
+        const end = Math.sign(position.z) || quadrant.end;
+        return side === quadrant.side && end === quadrant.end;
+      });
+      return match >= 0 ? phases[match] : null;
+    });
+  }
+
+  return { length: size.z, minY: bounds.min.y, strideLength, contactPhases };
+}
 
 const eyeVertex = /* glsl */ `
   uniform float uSize;
@@ -294,14 +425,53 @@ export async function loadAnimal(kind, dof, palette) {
       console.warn(`Model "${model.id}": eyes material "${name}" was not found; nothing hidden.`);
     }
   }
-  const [body] = meshes;
-  if (!body) {
+  if (meshes.length === 0) {
     throw new Error(`Model "${model.id}" has no visible skinned mesh.`);
   }
-  root.scale.setScalar(model.scale);
-
+  // Many primitives can share one skin; use the largest as the body for vertex
+  // classification and contact sampling.
+  const body = meshes.reduce((largest, mesh) => (
+    mesh.geometry.attributes.position.count > largest.geometry.attributes.position.count ? mesh : largest
+  ), meshes[0]);
   const bones = body.skeleton;
   bones.computeBoneTexture();
+
+  // Face +Z. The head/hips direction is a stable facing signal for a quadruped.
+  root.updateMatrixWorld(true);
+  const headBone = findBone(bones, 'head') ?? bones.bones.find((bone) => /head/i.test(bone.name));
+  const hipsBone = findBone(bones, 'hips');
+  if (headBone && hipsBone) {
+    const headPosition = headBone.getWorldPosition(new THREE.Vector3());
+    const hipsPosition = hipsBone.getWorldPosition(new THREE.Vector3());
+    if (headPosition.z < hipsPosition.z) root.rotation.y = Math.PI;
+    root.updateMatrixWorld(true);
+  }
+
+  const mixer = new THREE.AnimationMixer(root);
+  mixer.clipAction(walk).play();
+
+  // Recover scale, ground level and gait from the clip instead of hardcoding
+  // them per model.
+  const analysis = analyzeWalkClip(mixer, walk, root, bones, body);
+  const scale = model.fitLength ? model.fitLength / Math.max(analysis.length, 1e-6) : model.scale;
+  const groundOffset = -analysis.minY * scale;
+  root.scale.setScalar(scale);
+  root.position.y = Math.abs(groundOffset) > 0.05 ? groundOffset : 0;
+  root.updateMatrixWorld(true);
+
+  const strideLength = analysis.strideLength ?? model.strideLength;
+  const phases = Array.isArray(analysis.contactPhases)
+    ? analysis.contactPhases.map((phase, index) => (
+      isFiniteNumber(phase) ? phase : (model.contactPhases?.[index] ?? (index * 0.25 + 0.125) % 1)
+    ))
+    : model.contactPhases;
+  if (!isFiniteNumber(strideLength)) {
+    throw new Error(`Model "${model.id}" has no stride length and its walk clip could not be measured.`);
+  }
+  if (!Array.isArray(phases) || phases.length !== 4 || phases.some((phase) => !isFiniteNumber(phase))) {
+    throw new Error(`Model "${model.id}" has no contact phases and its walk clip could not be measured.`);
+  }
+
   const uniforms = {
     ...dof,
     ...palette,
@@ -312,13 +482,15 @@ export async function loadAnimal(kind, dof, palette) {
     uPulse: { value: 1 },
     uEnergy: { value: 1 },
     uColor: { value: new THREE.Color() },
-    uPatternScale: { value: model.scale / PATTERN_BASELINE_SCALE },
+    uPatternScale: { value: scale / PATTERN_BASELINE_SCALE },
   };
   const ghostStrength = { value: 0 };
   const vertexShader = pointVertex(bones.bones.length);
 
   body.geometry.computeBoundingBox();
   const bodyHeight = body.geometry.boundingBox.max.y - body.geometry.boundingBox.min.y;
+  const autoPawHeight = body.geometry.boundingBox.min.y + 0.05 * bodyHeight;
+  const pawHeight = isFiniteNumber(model.pawHeight) ? Math.min(model.pawHeight, autoPawHeight) : autoPawHeight;
   const occluders = [];
   const occluderFor = (mesh) => {
     if (!mesh.geometry.hasAttribute('normal')) mesh.geometry.computeVertexNormals();
@@ -376,7 +548,7 @@ export async function loadAnimal(kind, dof, palette) {
   const position = body.geometry.attributes.position;
   const paws = pawQuadrants.map((paw, index) => ({
     ...paw,
-    phase: model.contactPhases[index],
+    phase: phases[index],
     vertices: [],
   }));
   const tail = [];
@@ -385,7 +557,7 @@ export async function loadAnimal(kind, dof, palette) {
     const x = position.getX(i);
     const y = position.getY(i);
     const z = position.getZ(i);
-    if (y < model.pawHeight) {
+    if (y < pawHeight) {
       const paw = paws.find(({ side, end }) => side * x > 0 && end * z > 0);
       if (paw) paw.vertices.push(i);
     }
@@ -393,9 +565,6 @@ export async function loadAnimal(kind, dof, palette) {
     else if (z < model.flankZ && y > model.flankHeight && Math.abs(x) > model.flankWidth) flank.push(i);
   }
 
-  const mixer = new THREE.AnimationMixer(root);
-  mixer.clipAction(walk).play();
-  const headBone = bones.bones.find((bone) => /head/i.test(bone.name));
   const vertex = new THREE.Vector3();
   const contact = new THREE.Vector3();
   let lastWalkTime = 0;
@@ -412,7 +581,7 @@ export async function loadAnimal(kind, dof, palette) {
       )
       .normalize();
   }
-  const eyeRadius = bodyHeight * model.scale * 0.025;
+  const eyeRadius = bodyHeight * scale * 0.025;
   const eyeWorld = [new THREE.Vector3(), new THREE.Vector3()];
   const eyeUniforms = {
     ...dof,
@@ -441,7 +610,7 @@ export async function loadAnimal(kind, dof, palette) {
   }
 
   function pose(walkTime) {
-    root.position.z = walkTime * model.strideLength * model.scale / walk.duration;
+    root.position.z = walkTime * strideLength * scale / walk.duration;
     mixer.setTime(walkTime % walk.duration);
     root.updateMatrixWorld(true);
     bones.update();
