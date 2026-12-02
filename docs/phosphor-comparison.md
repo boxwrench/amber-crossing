@@ -116,3 +116,36 @@ the cheapest and should do most of the visual lift.
   approach makes MSAA mostly redundant, since dots are soft anyway, so turning it off is a
   cheap win.
 - Expect their bundle to change. Re-read it before copying any specific number.
+
+## Look notes: floor, grass and fireflies
+
+Recorded 2026-12-01 on the `floor-look` worktree. Before and after frames are in
+`media/floor-look/` (`before-*` / `after-*`; fox default, fox close, wolf default;
+1280x800 JPEG, `?quality=high&t=1.1&pause=1`, grass 0.8, fireflies 0.45).
+
+**Floor.** Still two jittered-lattice scales with the analytic-mean fallback, but the
+cells are larger (coarse 0.105, fine 0.058) and the dots smaller, so the ground reads
+sparse instead of carpeted. Blur widens and flattens each dot (`inner`/`outer` scale
+with CoC) and the whole field mixes toward a dim mean by `(1 - blur) * exp(-viewZ *
+0.03)`. A tight pool around the animal (`uLightK` 22, `0.03 + exposure`) sits under a
+focus/distance `reach`, then quadratic fog. About 8% of coarse cells get a second hue
+by rotating the tint 0.7 rad around grey at half strength. Paw prints and ripples keep
+their shapes; imprint 0.85, ripple rides `0.30 + 0.45 * dots`.
+
+**Grass.** A 5.5 m disc (was 15) at 0.34 m cells, 8 points per blade, shorter blades
+(0.20-0.48), point size 4.2, amount 0.8. Tips brighten with `vT`, roots fade with
+`0.25 + 0.75 * vT`, and the edge fade starts at 0.55R. `uLightK` 16 keeps the light
+local.
+
+**Fireflies.** 32 points (was 40), size 4.6, per-firefly size spread 0.55-1.4 with a
+few 1.7x large discs, a softer `exp(-9r^2)` core and a wider halo, clamp 18 px.
+Default density 0.45.
+
+Registry defaults live in `src/effects/index.js` (grass 0.8, fireflies 0.45). The
+control panel still ships its own defaults in `src/ui/controls.js`.
+
+Frame time (headless Chrome, SwiftShader, 1280x800, quality locked high, grass 0.8,
+fireflies 0.45): fixed repro view 4 fps / 283.5 ms avg / 550.1 p95 before, 6 fps /
+156.8 ms / 316.7 p95 after; 10 s `?bench=1` 3.6 fps / 276.4 ms / 576.9 p95 before,
+6.4 fps / 155.2 ms / 310.0 p95 after. Software rendering is noisy, but the retune is
+not a regression.

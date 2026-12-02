@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { dofGlsl } from './dof.js';
 
-// Phosphor's grass fade is 2.4 m at cat scale; ours is ~7.3x taller, so ~17 m.
-const RADIUS = 15;
-const CELL = 0.30;
-const POINTS_PER_BLADE = 4;
+// A few body-lengths around the animal: dense enough to read as grass, small
+// enough to stay cheap, and faded out before the edge so nothing pops.
+const RADIUS = 5.5;
+const CELL = 0.34;
+const POINTS_PER_BLADE = 8;
 
 const vertexShader = /* glsl */ `
   uniform float uTime;
@@ -42,7 +43,7 @@ const vertexShader = /* glsl */ `
     vBlur = blur;
     vGain = base * base / max(gl_PointSize * gl_PointSize, 1.0);
     vT = t;
-    vFade = 1.0 - smoothstep(uFadeRadius * 0.5, uFadeRadius, length(root.xz));
+    vFade = 1.0 - smoothstep(uFadeRadius * 0.55, uFadeRadius, length(root.xz));
     vLit = exp(-dot(root.xz, root.xz) / uLightK);
   }
 `;
@@ -62,9 +63,10 @@ const fragmentShader = /* glsl */ `
     float core = 1.0 - smoothstep(0.1, 0.8, r);
     float disc = 1.0 - smoothstep(0.3, 1.0, r);
     float coverage = mix(core, disc, vBlur);
-    float alpha = coverage * vFade * (1.0 - vT * 0.35) * uAmount * 0.55;
-    float lit = mix(1.0, 0.3 + 1.3 * vLit, uAnimalLight);
-    gl_FragColor = vec4(uColor * vGain * 0.8 * lit, alpha);
+    float alpha = coverage * vFade * (0.25 + 0.75 * vT) * uAmount * 0.75;
+    float lit = mix(1.0, 0.22 + 1.55 * vLit, uAnimalLight);
+    float tip = 0.45 + 0.85 * vT;
+    gl_FragColor = vec4(uColor * vGain * 0.85 * lit * tip, alpha);
   }
 `;
 
@@ -77,7 +79,7 @@ export function makeGrass(dof) {
       const rootX = x + (Math.random() - 0.5) * CELL * 0.9;
       const rootZ = z + (Math.random() - 0.5) * CELL * 0.9;
       if (Math.hypot(rootX, rootZ) > RADIUS) continue;
-      const height = 0.40 + Math.random() * 0.55;
+      const height = 0.20 + Math.random() * 0.28;
       const phase = Math.random() * Math.PI * 2;
       const side = Math.random() - 0.5;
       blades++;
@@ -98,11 +100,11 @@ export function makeGrass(dof) {
     ...dof,
     uTime: { value: 0 },
     uPixelRatio: { value: 1 },
-    uSize: { value: 2.2 },
+    uSize: { value: 4.2 },
     uFadeRadius: { value: RADIUS },
-    uAmount: { value: 0.5 },
+    uAmount: { value: 0.8 },
     uAnimalLight: { value: 0.6 },
-    uLightK: { value: 117.0 },
+    uLightK: { value: 16.0 },
     uColor: { value: new THREE.Color() },
   };
   const points = new THREE.Points(geometry, new THREE.ShaderMaterial({

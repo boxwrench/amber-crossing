@@ -39,18 +39,31 @@ const fragmentShader = /* glsl */ `
     return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
   }
 
+  // Rotates a colour around the grey axis so the floor can carry a faint
+  // second hue without a extra uniform; it stays tied to the hue slider.
+  vec3 hueRotate(vec3 color, float angle) {
+    const vec3 axis = vec3(0.57735026919);
+    float c = cos(angle);
+    float s = sin(angle);
+    return color * c + cross(axis, color) * s + axis * dot(axis, color) * (1.0 - c);
+  }
+
   // Jittered lattice of soft dots. Falls back to the analytic mean coverage
-  // when a dot shrinks below a pixel so the ground stops shimmering.
-  float lattice(vec2 p, float radius, float cell, float worldPerPixel) {
+  // when a dot shrinks below a pixel so the ground stops shimmering. Blur
+  // widens and flattens the dot so out-of-focus ground reads as soft bokeh.
+  float lattice(vec2 p, float radius, float cell, float worldPerPixel, float blur) {
     vec2 q = p / cell;
     vec2 cellId = floor(q);
     vec2 local = fract(q);
-    vec2 center = 0.16 + 0.68 * hash2(cellId);
+    vec2 center = 0.18 + 0.64 * hash2(cellId);
     float d = length(local - center);
-    float dotShape = 1.0 - smoothstep(radius * 0.45, radius, d);
+    float inner = radius * (0.35 + 0.40 * blur);
+    float outer = radius * (1.0 + 1.20 * blur);
+    float dotShape = 1.0 - smoothstep(inner, outer, d);
     float mean = 3.14159 * radius * radius;
-    float sharp = smoothstep(worldPerPixel * 0.6, worldPerPixel * 1.7, cell * radius);
-    return mix(mean, dotShape, sharp);
+    float sharp = smoothstep(worldPerPixel * 0.55, worldPerPixel * 1.8, cell * radius);
+    float shape = mix(mean, dotShape, sharp);
+    return mix(shape, mean * 0.45, blur);
   }
 
   float pad(vec2 p, vec2 center, vec2 size) {
@@ -69,16 +82,26 @@ const fragmentShader = /* glsl */ `
   void main() {
     vec2 world = vWorld.xz;
     float worldPerPixel = 2.0 * vViewZ / max(uProj * uViewportHeight, 1.0);
-    float coarse = lattice(world, 0.26, 0.070, worldPerPixel);
-    float fine = lattice(world + 31.7, 0.22, 0.040, worldPerPixel);
-    float dots = clamp(coarse + fine, 0.0, 1.0);
-    float blur = clamp(cocPixels(vViewZ) / 8.0, 0.0, 1.0);
-    dots = mix(dots, 0.13, blur * 0.6);
+    float blur = clamp(cocPixels(vViewZ) / 6.0, 0.0, 1.0);
+    float coarse = lattice(world, 0.19, 0.105, worldPerPixel, blur);
+    float fine = lattice(world + 31.7, 0.14, 0.058, worldPerPixel, blur);
+    // Far and defocused ground loses its dot structure and becomes a soft wash.
+    float detail = (1.0 - blur) * exp(-vViewZ * 0.030);
+    float meanDots = 3.14159 * (0.19 * 0.19 + 0.14 * 0.14);
+    float dots = mix(meanDots * 0.45, clamp(coarse + fine, 0.0, 1.0), detail);
+
+    // A sparse second hue, rotated from the slider colour, lives in a few cells.
+    vec2 coarseId = floor(world / 0.105);
+    float accentMask = step(0.92, hash2(coarseId + 11.3).x) * coarse;
 
     vec2 toSubject = (world - uSubject.xz) * vec2(1.0, 0.75);
     float exposure = exp(-dot(toSubject, toSubject) / uLightK) * uAnimalLight;
-    float light = 0.0;
+    float focusFade = exp(-abs(vViewZ - uFocus) * 0.055);
+    float distanceFade = exp(-vViewZ * 0.020);
+    float pool = 0.030 + exposure * 1.05;
+    float reach = (0.30 + 0.70 * focusFade) * (0.40 + 0.60 * distanceFade);
 
+    float light = 0.0;
     if (uFootfalls > 0.0 && all(greaterThanEqual(world, uStepBounds.xy))
         && all(lessThanEqual(world, uStepBounds.zw))) {
       for (int i = 0; i < ${STEP_SLOTS}; i++) {
@@ -93,16 +116,18 @@ const fragmentShader = /* glsl */ `
         float distanceToRing = (radius - age * 0.65) / (0.020 + age * 0.022);
         float ripple = exp(-distanceToRing * distanceToRing - 1.9 * age);
         float glow = exp(-radius * 7.0 - age * 2.2);
-        light += stepData.w * (imprint * 0.65 + ripple * dots * 0.51 + glow * 0.14);
+        light += stepData.w * (imprint * 0.85 + ripple * (0.30 + 0.45 * dots) + glow * 0.18);
       }
     }
 
+    vec3 accent = hueRotate(uTint, 0.7);
     vec3 color = vec3(0.0035, 0.007, 0.011);
     float wet = uWater * streamMask(world);
-    color += uTint * dots * (0.08 + exposure * 0.8) * (1.0 - 0.82 * wet);
-    color += uTint * uFootfalls * light * (0.35 + 0.65 * dots);
+    float dry = 1.0 - 0.82 * wet;
+    color += (uTint * dots + accent * accentMask * 0.5) * pool * reach * dry;
+    color += uTint * uFootfalls * light * (0.55 + 0.45 * dots) * dry;
     float distanceToEye = length(vWorld - cameraPosition);
-    float fog = 1.0 - exp(-0.014 * distanceToEye * distanceToEye);
+    float fog = 1.0 - exp(-0.016 * distanceToEye * distanceToEye);
     gl_FragColor = vec4(mix(color, vec3(0.005, 0.009, 0.015), fog), 1.0);
   }
 `;
@@ -119,7 +144,7 @@ export function makeFloor(dof) {
     uStepBounds: { value: new THREE.Vector4(1, 1, -1, -1) },
     uViewportHeight: { value: 1 },
     uAnimalLight: { value: 0.6 },
-    uLightK: { value: 117.0 },
+    uLightK: { value: 22.0 },
     uWater: { value: 0 },
   };
   const mesh = new THREE.Mesh(

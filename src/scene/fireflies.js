@@ -30,9 +30,12 @@ const vertexShader = /* glsl */ `
     );
     vec4 view = modelViewMatrix * vec4(center + drift, 1.0);
     gl_Position = projectionMatrix * view;
-    float base = uSize * uPixelRatio * uProj * 2.0 / max(1.0, -view.z);
+    // A few fireflies get a larger, softer bokeh disc; most stay small.
+    float size = uSize * (0.55 + 0.85 * fract(aSeed.z * 5.71));
+    if (aSeed.w > 0.86) size *= 1.7;
+    float base = size * uPixelRatio * uProj * 2.0 / max(1.0, -view.z);
     float blur;
-    gl_PointSize = clamp(dofSize(base, -view.z, blur), 1.0, 10.0);
+    gl_PointSize = clamp(dofSize(base, -view.z, blur), 1.0, 18.0);
     vBlur = blur;
     vGain = base * base / max(gl_PointSize * gl_PointSize, 1.0);
     vFlicker = 0.35 + 0.65 * (0.5 + 0.5 * sin(t * (0.8 + aSeed.w * 1.7) + aSeed.x * 40.0));
@@ -47,9 +50,9 @@ const fragmentShader = /* glsl */ `
 
   void main() {
     float r = length(gl_PointCoord * 2.0 - 1.0);
-    float core = exp(-14.0 * r * r);
-    float halo = 1.0 - smoothstep(0.25, 1.0, r);
-    float alpha = core + halo * 0.4;
+    float core = exp(-9.0 * r * r);
+    float halo = 1.0 - smoothstep(0.15, 1.0, r);
+    float alpha = core + halo * 0.45;
     gl_FragColor = vec4(uAccent * vGain * vFlicker, alpha * vFlicker);
   }
 `;
@@ -76,8 +79,8 @@ export function makeFireflies(dof, palette) {
     ...palette,
     uTime: { value: 0 },
     uPixelRatio: { value: 1 },
-    uCount: { value: 40 },
-    uSize: { value: 4.0 },
+    uCount: { value: 32 },
+    uSize: { value: 4.6 },
   };
   const points = new THREE.Points(geometry, new THREE.ShaderMaterial({
     uniforms,

@@ -61,12 +61,12 @@ const effects = [
     description: 'Adds slow drifting points around the animal.',
     longDescription:
       'Up to sixty faint accent-coloured points wander near the animal. They share the depth-of-field helper so they blur with distance like everything else.',
-    params: [parameter('fireflies', 'Firefly density', 0, 1, 0.05, 0.6)] },
+    params: [parameter('fireflies', 'Firefly density', 0, 1, 0.05, 0.45)] },
   { id: 'grass', name: 'Grass', cost: 'medium',
     description: 'Places swaying dotted blades across the ground.',
     longDescription:
       'Instanced point strands fill a disc around the animal and fade out at its edge. A two-sine sway moves the blade tips; the patch follows the animal.',
-    params: [parameter('grass', 'Grass intensity', 0, 1, 0.05, 0.5)] },
+    params: [parameter('grass', 'Grass intensity', 0, 1, 0.05, 0.8)] },
   { id: 'animal-light', name: 'Animal light', cost: 'low',
     description: 'Brightens the ground and grass around the animal.',
     longDescription:
