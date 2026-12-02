@@ -4,6 +4,7 @@ import { streamMaskGlsl } from './water.js';
 
 const STEP_SLOTS = 16;
 const STEP_LIFETIME = 2.5;
+const STEP_RADIUS = 1.65;
 
 const vertexShader = /* glsl */ `
   varying vec3 vWorld;
@@ -24,6 +25,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uSubject;
   uniform float uTime;
   uniform float uFootfalls;
+  uniform vec4 uStepBounds;
   uniform float uViewportHeight;
   uniform float uAnimalLight;
   uniform float uLightK;
@@ -77,19 +79,22 @@ const fragmentShader = /* glsl */ `
     float exposure = exp(-dot(toSubject, toSubject) / uLightK) * uAnimalLight;
     float light = 0.0;
 
-    for (int i = 0; i < ${STEP_SLOTS}; i++) {
-      vec4 stepData = uSteps[i];
-      float age = uTime - stepData.z;
-      vec2 fromPaw = world - stepData.xy;
-      float radius = length(fromPaw);
-      if (age < 0.0 || age > ${STEP_LIFETIME.toFixed(1)} || radius > 1.65) continue;
+    if (uFootfalls > 0.0 && all(greaterThanEqual(world, uStepBounds.xy))
+        && all(lessThanEqual(world, uStepBounds.zw))) {
+      for (int i = 0; i < ${STEP_SLOTS}; i++) {
+        vec4 stepData = uSteps[i];
+        float age = uTime - stepData.z;
+        vec2 fromPaw = world - stepData.xy;
+        float radius = length(fromPaw);
+        if (age < 0.0 || age > ${STEP_LIFETIME.toFixed(1)} || radius > ${STEP_RADIUS}) continue;
 
-      float size = mix(0.115, 0.145, stepData.w);
-      float imprint = paw(fromPaw / vec2(size, size * 1.27)) * exp(-2.8 * age);
-      float distanceToRing = (radius - age * 0.65) / (0.020 + age * 0.022);
-      float ripple = exp(-distanceToRing * distanceToRing - 1.9 * age);
-      float glow = exp(-radius * 7.0 - age * 2.2);
-      light += stepData.w * (imprint * 0.65 + ripple * dots * 0.51 + glow * 0.14);
+        float size = mix(0.115, 0.145, stepData.w);
+        float imprint = paw(fromPaw / vec2(size, size * 1.27)) * exp(-2.8 * age);
+        float distanceToRing = (radius - age * 0.65) / (0.020 + age * 0.022);
+        float ripple = exp(-distanceToRing * distanceToRing - 1.9 * age);
+        float glow = exp(-radius * 7.0 - age * 2.2);
+        light += stepData.w * (imprint * 0.65 + ripple * dots * 0.51 + glow * 0.14);
+      }
     }
 
     vec3 color = vec3(0.0035, 0.007, 0.011);
@@ -111,6 +116,7 @@ export function makeFloor(dof) {
     uSubject: { value: new THREE.Vector3() },
     uTime: { value: 0 },
     uFootfalls: { value: 1 },
+    uStepBounds: { value: new THREE.Vector4(1, 1, -1, -1) },
     uViewportHeight: { value: 1 },
     uAnimalLight: { value: 0.6 },
     uLightK: { value: 117.0 },
@@ -142,6 +148,17 @@ export function makeFloor(dof) {
       mesh.position.z = subject.z;
       uniforms.uSubject.value.copy(subject);
       uniforms.uTime.value = time;
+      const bounds = uniforms.uStepBounds.value;
+      bounds.set(Infinity, Infinity, -Infinity, -Infinity);
+      for (const step of steps) {
+        const age = time - step.z;
+        if (age < 0 || age > STEP_LIFETIME) continue;
+        bounds.x = Math.min(bounds.x, step.x - STEP_RADIUS);
+        bounds.y = Math.min(bounds.y, step.y - STEP_RADIUS);
+        bounds.z = Math.max(bounds.z, step.x + STEP_RADIUS);
+        bounds.w = Math.max(bounds.w, step.y + STEP_RADIUS);
+      }
+      if (!Number.isFinite(bounds.x)) bounds.set(1, 1, -1, -1);
     },
     setViewport(height) {
       uniforms.uViewportHeight.value = height;

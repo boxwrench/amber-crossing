@@ -1,6 +1,7 @@
 const SCALE_STEPS = [1, 0.85, 0.7, 0.55];
 const TIERS = ['low', 'medium', 'high'];
 const WINDOW_SIZE = 45;
+const MIN_SAMPLES = 16;
 const BUDGET_MS = 20;
 const DOWN_HOLD_MS = 1200;
 const DOWN_COOLDOWN_MS = 1500;
@@ -78,7 +79,7 @@ export function createQuality({ renderer, composer }) {
       samples.push(ms);
       if (samples.length > WINDOW_SIZE) samples.shift();
     }
-    if (mode !== 'auto' || samples.length < WINDOW_SIZE) return false;
+    if (mode !== 'auto' || samples.length < MIN_SAMPLES) return false;
 
     const now = performance.now();
     const p75 = percentile(samples, 0.75);
