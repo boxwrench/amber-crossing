@@ -1,6 +1,6 @@
 # Amber Crossing
 
-A real-time Three.js demo of two cats (a sphynx and the classic Cat Walk), a fox and a gray wolf made of light. Pick a model, orbit the scene, and tune the points, depth of field, grass, fireflies, mist, water and film grade while the animal walks. Every effect control comes from the live effect registry, and the whole state can be shared as a link.
+A real-time Three.js demo of two cats (a sphynx and the classic Cat Walk), a fox and a gray wolf made of light. Pick a model, orbit the scene, and tune the points, depth of field, grass, forest, fireflies, mist, water and film grade while the animal walks. Every effect control comes from the live effect registry, and the whole state can be shared as a link.
 
 [**Open the interactive demo**](https://boxwrench.github.io/amber-crossing/)
 
@@ -32,7 +32,7 @@ The panel is generated from the effect registry in `src/effects/index.js`. Each 
 | **Bloom** | Full-screen glow. At zero the pass is disabled. |
 | **Film grade** | Chromatic aberration, vignette, black point and grain. At zero the pass is disabled. |
 | **Spark trail**, **Ghost light**, **Eye glints**, **Accent palette** | Tail and flank sparks, far-side points, eye glints and accent-coloured highlights. |
-| **Fireflies**, **Grass**, **Animal light** | Drifting points, swaying dotted blades and the light pool under the animal. |
+| **Fireflies**, **Grass**, **Forest**, **Animal light** | Drifting points, swaying dotted blades, dotted trees with breathing leaf clusters, and the light pool under the animal. |
 | **Mist / atmosphere**, **Water reflections** | Optional horizon haze and stream reflections. Off by default. |
 | **Walk cycle** | Walk speed. Always on. |
 | **Footfall effects** | Paw prints and ripples in the floor, mist and water. |
@@ -60,6 +60,7 @@ src/
     floor.js           Dot-lattice ground, paw prints, and ripples
     fireflies.js       Drifting accent points
     grass.js           Instanced swaying grass strands
+    forest.js          Point-strand trees and leaf clusters
     atmosphere.js      Half-resolution horizon haze and ground pool
     water.js           Stream reflection band and footfall ripples
     dof.js             Shared circle-of-confusion helper
