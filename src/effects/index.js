@@ -70,7 +70,7 @@ const effects = [
   { id: 'forest', name: 'Forest', cost: 'medium',
     description: 'Places dotted trees and leaf clusters around the path.',
     longDescription:
-      'Up to twelve point-strand trees stand in a loose ring beyond the grass: a leaning trunk, branch strands and soft leaf blobs that breathe in a slow two-sine wind. Far trees are thinned and their survivors brightened, and off-screen points are culled in the vertex shader.',
+      'Fifteen point-strand trees stand in a loose arc beyond the grass: dense leaning trunks with flared bases, branch strands and soft leaf clusters that breathe in a slow two-sine wind. Far trees are thinned and their survivors brightened, and off-screen points are culled in the vertex shader.',
     params: [parameter('forest', 'Forest density', 0, 1, 0.05, 0.6)] },
   { id: 'animal-light', name: 'Animal light', cost: 'low',
     description: 'Brightens the ground and grass around the animal.',
