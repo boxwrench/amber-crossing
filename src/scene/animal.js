@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { pointVertex, pointFragment } from './point-shader.js';
+import { makeOccluderMaterial } from './occluder.js';
 
 const MAX_POINTS = 72000;
 const FOX_SCALE = 0.027;
@@ -130,13 +131,6 @@ export async function loadAnimal(kind) {
   const walk = THREE.AnimationClip.findByName(gltf.animations, 'Walk');
   root.scale.setScalar(model.scale);
 
-  const surface = new THREE.MeshBasicMaterial({
-    color: 0x11131a,
-    polygonOffset: true,
-    polygonOffsetFactor: 1,
-    polygonOffsetUnits: 2,
-  });
-
   const bones = body.skeleton;
   bones.computeBoneTexture();
   const uniforms = {
@@ -152,12 +146,29 @@ export async function loadAnimal(kind) {
   const ghostStrength = { value: 0 };
   const vertexShader = pointVertex(bones.bones.length);
 
+  body.geometry.computeBoundingBox();
+  const bodyHeight = body.geometry.boundingBox.max.y - body.geometry.boundingBox.min.y;
+  const occluders = [];
+  const occluderFor = (mesh) => {
+    if (!mesh.geometry.hasAttribute('normal')) mesh.geometry.computeVertexNormals();
+    const material = makeOccluderMaterial(
+      bones.bones.length,
+      uniforms.uBones,
+      mesh,
+      bodyHeight * 0.0015,
+      uniforms.uColor,
+    );
+    occluders.push(material);
+    return material;
+  };
+
   const parts = meshes.map((mesh) => {
     const sourceMaterial = mesh.material;
-    mesh.material = surface;
+    const occluder = occluderFor(mesh);
+    mesh.material = occluder;
     mesh.frustumCulled = false;
     const fraction = model.pointParts ? model.pointParts[sourceMaterial.name] : 1;
-    if (!fraction) return { mesh, sourceMaterial };
+    if (!fraction) return { mesh, sourceMaterial, occluder };
 
     const pointMaterial = {
       uniforms: {
@@ -188,7 +199,7 @@ export async function loadAnimal(kind) {
     ghostPoints.frustumCulled = false;
     ghostPoints.renderOrder = 1;
     mesh.add(ghostPoints, points);
-    return { mesh, sourceMaterial, geometry, points, ghostPoints, fraction };
+    return { mesh, sourceMaterial, occluder, geometry, points, ghostPoints, fraction };
   });
 
   const position = body.geometry.attributes.position;
@@ -250,8 +261,8 @@ export async function loadAnimal(kind) {
     uniforms.uPulse.value = settings.pulse;
     uniforms.uColor.value.copy(tint);
     ghostStrength.value = settings.ghostLight;
-    for (const { mesh, sourceMaterial, geometry, points, ghostPoints, fraction } of parts) {
-      mesh.material = settings.showMesh ? sourceMaterial : surface;
+    for (const { mesh, sourceMaterial, occluder, geometry, points, ghostPoints, fraction } of parts) {
+      mesh.material = settings.showMesh ? sourceMaterial : occluder;
       if (!points) continue;
       geometry.setDrawRange(0, Math.floor(settings.density * fraction));
       points.visible = !settings.showMesh;

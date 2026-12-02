@@ -10,7 +10,7 @@ panel working. Check the result in a screenshot at a fixed camera before moving 
       match. Do this first so every later task can be checked against the same frame.
 - [x] **1. Grade pass.** `ShaderPass` after `OutputPass`: chromatic aberration (~0.002),
       vignette, black-point 0.06, animated grain (~0.025). Add a "Grade" slider (0 = off).
-- [ ] **2. Occluder mesh.** Draw the skinned mesh black with `depthWrite`, pushed in along
+- [x] **2. Occluder mesh.** Draw the skinned mesh black with `depthWrite`, pushed in along
       normals (~0.15% of body height), plus a Fresnel rim. Far-side points should stop
       showing through. "Show source mesh" still overrides it.
 - [ ] **3. Per-point depth of field.** Uniforms `uFocus`, `uAperture`, `uProj`. Compute the
