@@ -141,13 +141,43 @@ export function createPlayground({
 
     const description = element('p', 'effect-desc');
     description.textContent = meta.description;
+    const descriptionId = `fx-${meta.id}-desc`;
+    description.id = descriptionId;
+    section.setAttribute('aria-describedby', descriptionId);
+
+    let moreToggle = null;
+    let moreBody = null;
+    if (meta.longDescription) {
+      const moreId = `fx-${meta.id}-more`;
+      moreToggle = element('button', 'more-toggle');
+      moreToggle.type = 'button';
+      moreToggle.textContent = 'Details';
+      moreToggle.setAttribute('aria-expanded', 'false');
+      moreToggle.setAttribute('aria-controls', moreId);
+      moreBody = element('p', 'effect-more-body');
+      moreBody.id = moreId;
+      moreBody.textContent = meta.longDescription;
+      moreBody.hidden = true;
+      moreToggle.addEventListener('click', () => {
+        const open = moreToggle.getAttribute('aria-expanded') === 'true';
+        moreToggle.setAttribute('aria-expanded', String(!open));
+        moreToggle.textContent = open ? 'Details' : 'Less';
+        moreBody.hidden = open;
+      });
+    }
 
     const params = element('div', 'effect-params');
     const paramRefs = (meta.params || []).map((spec) => buildParam(meta, spec, params));
 
     const hint = element('p', 'effect-hint');
 
-    section.append(head, description, params, hint);
+    section.append(
+      head,
+      description,
+      ...(moreToggle ? [moreToggle, moreBody] : []),
+      params,
+      hint,
+    );
     mount.append(section);
     refs.set(meta.id, { meta, section, checkbox, hint, paramRefs });
   }
