@@ -13,6 +13,7 @@ import { loadAnimal, getModelManifest } from './scene/animal.js';
 import { makeSparkTrail } from './scene/spark-trail.js';
 import { makeFireflies } from './scene/fireflies.js';
 import { makeGrass } from './scene/grass.js';
+import { makeForest } from './scene/forest.js';
 import { makeDofUniforms } from './scene/dof.js';
 import { makePaletteUniforms } from './scene/palette.js';
 import { GradeShader } from './scene/grade.js';
@@ -85,10 +86,11 @@ async function start() {
   const sparkTrail = makeSparkTrail(dof, palette);
   const fireflies = makeFireflies(dof, palette);
   const grass = makeGrass(dof);
+  const forest = makeForest(dof, palette);
   const haze = new AtmospherePass(camera, floor.stamps);
   composer.insertPass(haze, 1);
   const water = makeWater(floor.stamps, [floor.mesh, fireflies.points, grass.points]);
-  scene.add(floor.mesh, water.mesh, sparkTrail.points, fireflies.points, grass.points);
+  scene.add(floor.mesh, water.mesh, sparkTrail.points, fireflies.points, grass.points, forest.points);
   const sharedState = readStateFromLocation(registry);
   const requestedKind = params.get('model') ?? sharedState?.model;
   const initialKind = ['wolf', 'fox', 'cat', 'catwalk', 'cat-walk'].includes(requestedKind)
@@ -155,6 +157,7 @@ async function start() {
     sparkTrail.apply(settings.showMesh ? 0 : settings.sparkTrail, tint, pixelRatio);
     fireflies.apply(settings, pixelRatio);
     grass.apply(settings, tint, pixelRatio);
+    forest.apply({ ...settings, forest: settings.forest * tierDensity[quality.tier] }, tint, pixelRatio);
     haze.apply(settings.haze ?? 0, tint, settings.footfalls);
     water.apply(settings.water ?? 0, settings.footfalls);
     bloom.strength = settings.bloom;
@@ -301,6 +304,7 @@ async function start() {
     sparkTrail.update(time, z, animal.sampleSparkOrigin);
     fireflies.update(time, animal.root.position);
     grass.update(time, animal.root.position);
+    forest.update(time, animal.root.position);
     haze.update(animal.root.position, time);
     water.update(time, z);
     grade.uniforms.uTime.value = time;

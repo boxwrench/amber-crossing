@@ -36,7 +36,8 @@ export const presets = [
     name: 'Cinematic',
     hint: 'Soft depth of field, water reflections, and dim ground haze.',
     enabled: ['depth-of-field', 'grade', 'bloom', 'water', 'mist',
-      'ghost-light', 'eyes', 'spark-trail', 'fireflies', 'grass', 'animal-light', 'accent'],
+      'ghost-light', 'eyes', 'spark-trail', 'fireflies', 'grass', 'forest',
+      'animal-light', 'accent'],
     params: {
       'depth-of-field': { aperture: 3.4 },
       grade: { grade: 0.65 },

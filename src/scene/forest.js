@@ -6,11 +6,11 @@ import { dofGlsl } from './dof.js';
 // grass material and the shared depth-of-field helper so the scene stays one
 // world. Far trees are thinned and their survivors brightened to compensate.
 const TREE_COUNT = 12;
-const TRUNK_POINTS = 64;
+const TRUNK_POINTS = 72;
 const BRANCH_COUNT = 6;
 const BRANCH_POINTS = 16;
 const CLUSTER_COUNT = BRANCH_COUNT + 1;
-const CLUSTER_POINTS = 430;
+const CLUSTER_POINTS = 520;
 const SEED = 20261202;
 const RING_MIN = 7;
 const RING_MAX = 24;
@@ -109,7 +109,7 @@ const fragmentShader = /* glsl */ `
     float core = 1.0 - smoothstep(0.1, 0.8, r);
     float disc = 1.0 - smoothstep(0.3, 1.0, r);
     float coverage = mix(core, disc, vBlur);
-    float kindAlpha = vKind < 0.5 ? 0.42 : vKind < 1.5 ? 0.50 : 0.80;
+    float kindAlpha = vKind < 0.5 ? 0.55 : vKind < 1.5 ? 0.55 : 0.82;
     float alpha = coverage * kindAlpha * vBreathe * uAmount * 0.75;
     vec3 color = mix(uColor, uAccent, vGold);
     float lit = mix(1.0, 0.25 + 1.5 * vLit, uAnimalLight);
@@ -118,7 +118,8 @@ const fragmentShader = /* glsl */ `
 `;
 
 export function makeForest(dof, palette) {
-  const random = THREE.MathUtils.seededRandom(SEED);
+  const random = THREE.MathUtils.seededRandom;
+  random(SEED);
   const positions = [];
   const params = [];
   const treePositions = [];
@@ -168,7 +169,7 @@ export function makeForest(dof, palette) {
         p.z + (random() - 0.5) * 0.10,
         treePhase,
         0,
-        1.35 - 0.5 * t,
+        1.5 - 0.5 * t,
         x,
         z,
         random() < 0.02,
@@ -222,7 +223,7 @@ export function makeForest(dof, palette) {
           center.z + spread * Math.sin(theta) * rad,
           phase + (random() - 0.5) * 0.35,
           2,
-          0.75 + random() * 0.5,
+          0.85 + random() * 0.45,
           x,
           z,
           random() < 0.03,
@@ -242,7 +243,7 @@ export function makeForest(dof, palette) {
     ...palette,
     uTime: { value: 0 },
     uPixelRatio: { value: 1 },
-    uSize: { value: 6.0 },
+    uSize: { value: 6.2 },
     uDensity: { value: 0.6 },
     uAmount: { value: 0.6 },
     uAnimalLight: { value: 0.6 },

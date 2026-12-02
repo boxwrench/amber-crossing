@@ -67,6 +67,11 @@ const effects = [
     longDescription:
       'Instanced point strands fill a disc around the animal and fade out at its edge. A two-sine sway moves the blade tips; the patch follows the animal.',
     params: [parameter('grass', 'Grass intensity', 0, 1, 0.05, 0.8)] },
+  { id: 'forest', name: 'Forest', cost: 'medium',
+    description: 'Places dotted trees and leaf clusters around the path.',
+    longDescription:
+      'Up to twelve point-strand trees stand in a loose ring beyond the grass: a leaning trunk, branch strands and soft leaf blobs that breathe in a slow two-sine wind. Far trees are thinned and their survivors brightened, and off-screen points are culled in the vertex shader.',
+    params: [parameter('forest', 'Forest density', 0, 1, 0.05, 0.6)] },
   { id: 'animal-light', name: 'Animal light', cost: 'low',
     description: 'Brightens the ground and grass around the animal.',
     longDescription:
