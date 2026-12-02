@@ -144,6 +144,7 @@ function normalizeModel(entry) {
     pointParts,
     hiddenMaterials,
     eyeOffsets,
+    glintScale: Number.isFinite(entry.eyes?.glintScale) && entry.eyes.glintScale > 0 ? entry.eyes.glintScale : 1,
   };
 }
 
@@ -818,7 +819,7 @@ export async function loadAnimal(kind, dof, palette, renderer) {
   const eyeLocalScratch = new THREE.Vector3();
   const eyeUniforms = {
     ...dof,
-    uSize: { value: 3.2 },
+    uSize: { value: 3.2 * model.glintScale },
     uPixelRatio: { value: 1 },
     uIntensity: { value: 2.0 },
     uColor: { value: new THREE.Color() },
@@ -942,7 +943,7 @@ export async function loadAnimal(kind, dof, palette, renderer) {
     ghostStrength.value = settings.ghostLight;
     headLookEnabled = !settings.fixedHead;
     eyeUniforms.uPixelRatio.value = pixelRatio;
-    eyeUniforms.uIntensity.value = settings.eyes * 2.0;
+    eyeUniforms.uIntensity.value = settings.eyes * 2.0 * model.glintScale;
     eyeUniforms.uColor.value.copy(tint).lerp(new THREE.Color(1, 1, 1), 0.72);
     if (eyePoints) eyePoints.visible = settings.eyes > 0 && !settings.showMesh;
     for (const { mesh, sourceMaterial, occluder, geometry, points, ghostPoints, fraction } of parts) {

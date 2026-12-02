@@ -86,6 +86,7 @@
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
+            "glintScale": { "type": "number", "exclusiveMinimum": 0 },
             "materials": {
               "type": "array",
               "items": { "type": "string" }

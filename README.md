@@ -1,6 +1,6 @@
 # Amber Crossing
 
-A real-time Three.js demo of a sphynx cat, a fox and a gray wolf made of light. Pick a model, orbit the scene, and tune the points, depth of field, grass, fireflies, mist, water and film grade while the animal walks. Every effect control comes from the live effect registry, and the whole state can be shared as a link.
+A real-time Three.js demo of two cats (a sphynx and the classic Cat Walk), a fox and a gray wolf made of light. Pick a model, orbit the scene, and tune the points, depth of field, grass, fireflies, mist, water and film grade while the animal walks. Every effect control comes from the live effect registry, and the whole state can be shared as a link.
 
 [**Open the interactive demo**](https://boxwrench.github.io/amber-crossing/)
 
@@ -25,7 +25,7 @@ The panel is generated from the effect registry in `src/effects/index.js`. Each 
 
 | Control | What it does |
 | --- | --- |
-| **Model** | Switch between the sphynx cat (the default), the original low-poly fox and the more detailed gray wolf. Only the selected model's GLB is fetched, so the first load fetches the cat. |
+| **Model** | Switch between the sphynx cat (the default), the classic Cat Walk, the original low-poly fox and the more detailed gray wolf. Only the selected model's GLB is fetched, so the first load fetches the sphynx cat. Cat Walk is marked as a non-commercial model under the picker. |
 | **Point surface** | Point count, point size, brightness and pulse. Always on. |
 | **Palette** | The base hue shared by points, sparks, floor and grass. Always on. |
 | **Depth of field** | Aperture, focused on the head. Also drives the spark trail, ghost light, eye glints and fireflies through the shared helper. |
@@ -45,7 +45,7 @@ On screens under about 680 px the panel starts collapsed as a bottom sheet with 
 
 Drag to orbit and scroll or pinch to zoom. Use **Pause** to compare settings on the same frame, **Replay** to restart the walk, **Close** for a low shot at the head, or **Reset** to restore the camera.
 
-For reproducible screenshots, append `?yaw=&h=&d=&ty=&t=&pause=1&model=cat|fox|wolf&quality=high` to the URL to set the camera azimuth, height, distance, target height, walk time, paused state, model and quality tier.
+For reproducible screenshots, append `?yaw=&h=&d=&ty=&t=&pause=1&model=cat|fox|wolf|catwalk&quality=high` to the URL to set the camera azimuth, height, distance, target height, walk time, paused state, model and quality tier.
 
 ## Project layout
 
@@ -82,18 +82,21 @@ docs/media/            README artwork
 .github/workflows/     Build and GitHub Pages deployment
 ```
 
-The point shader samples the model’s surface and uses its bone transforms to move those points with the walk cycle. Each model’s stride length and four touchdown phases are set in `src/scene/animal.js`. The floor shader receives each touchdown position and draws the matching print and ripple. Every point material shares the depth-of-field helper in `src/scene/dof.js`, and the camera focus tracks the head.
+The point shader samples the model’s surface and uses its bone transforms to move those points with the walk cycle. Stride length and the four touchdown phases are measured from each walk clip where the rig has usable paw bones, and read from the manifest otherwise. The floor shader receives each touchdown position and draws the matching print and ripple. Every point material shares the depth-of-field helper in `src/scene/dof.js`, and the camera focus tracks the head.
+
+Models exported with more than one skin (the classic Cat Walk has four) are merged into a single skeleton at load time and each primitive’s joint indices are remapped onto it, so one bone texture drives every primitive.
 
 GitHub Actions builds and publishes `dist/` to GitHub Pages on pushes to `main`. To deploy a fork the same way, select **GitHub Actions** as the publishing source under **Settings → Pages**, then run the **Publish demo to GitHub Pages** workflow.
 
 ## License and model credits
 
-The project code is MIT licensed. The bundled GLB files carry their original licenses. [MIT license](LICENSE)
+The project code is MIT licensed. The bundled GLB files carry their original licenses. [MIT license](LICENSE) · [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)
 
+- **Cat (classic)** ("Cat Walk") by **LostBoyz2078**, under CC BY-NC 4.0 (**non-commercial only**). [Upstream credits](https://sketchfab.com/3d-models/cat-walk-915680200c064815bba75e008ba9efb5) · [Bundled credits](public/models/cat-walk-credits.txt)
 - **Cat** ("Sphynx Cat - Rigged & Animated (10 Anims)") by **Animal Animator**, under CC BY 4.0. [Upstream credits](https://sketchfab.com/3d-models/none-0b86bde7a8b64fd7a459035b339a790f) · [Bundled credits](public/models/sphynx-cat-credits.txt)
 - **Fox** from Khronos glTF Sample Assets. **PixelMannen** made the base model under CC0 1.0. **tomkranis** made the rig and animation, and **AsoboStudio** and **scurest** converted the model to glTF, under CC BY 4.0. [Upstream credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox) · [Bundled credits](public/models/fox-credits.txt)
 - **Gray Wolf** by **vinish.dev**, under CC BY 4.0. [Upstream credits](https://vinish.dev/free-3d-models/wolves-and-foxes#gray-wolf) · [Bundled credits](public/models/gray-wolf-credits.txt)
 
-The fox and wolf GLBs are bundled unchanged; the cat is re-compressed (meshopt + KHR mesh quantization, one 512 px texture, four clips). The application adds a point rendering and a moving root at runtime and hides each model’s separate eye meshes (`Eye_Amber` on the wolf, the cat’s sclera and cornea).
+The fox, wolf and classic Cat Walk GLBs are bundled unchanged; the sphynx cat is re-compressed (meshopt + KHR mesh quantization, one 512 px texture, four clips). The application adds a point rendering and a moving root at runtime and hides each model’s separate eye meshes (`Eye_Amber` on the wolf, the sphynx cat’s sclera and cornea, the classic cat’s `pet_s_4cat_Blackeye_mat`). Because Cat Walk is CC BY-NC 4.0, the demo as built with that model bundled is for non-commercial use.
 
 Inspired by Mohamed’s browser experiment. [Phosphor](https://phosphor.zavrenn.workers.dev/)

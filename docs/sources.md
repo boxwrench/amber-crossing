@@ -6,6 +6,10 @@ page before you bundle it.** Save the page URL and the date you checked in the c
 
 As a rule: a model is only ready to bundle when its page says you may redistribute it, or
 when the license is CC0. A model you may only *use* is not a component in this repo.
+A non-commercial license (CC BY-NC) can be bundled, but set `nonCommercial: true` in the
+manifest so the picker flags it and the credits file keeps the restriction visible. The
+bundled **Cat Walk** by LostBoyz2078 is the current example; the sphynx cat, fox and wolf
+are ordinary CC BY/CC0 components.
 
 ## Sources
 
@@ -127,15 +131,18 @@ when the license is CC0. A model you may only *use* is not a component in this r
      --tris 30000 --textures 1024
    ```
 2. **Validate.** Run the glTF Validator and open the file in the glTF Viewer. Check Y up,
-   facing +Z, origin at ground contact, one skin, under ~64 bones, and a `Walk` clip that
-   loops cleanly.
+   facing +Z, origin at ground contact, one or more skins (the loader merges them, under
+   ~64 bones total), and a `Walk` clip that loops cleanly. A clip whose final key is one
+   frame short of looping is fixed at load time; note it in the manifest notes.
 3. **Credit.** Copy [`docs/models/credits-template.txt`](models/credits-template.txt) to
    `public/models/<id>-credits.txt` and fill in every field. Include the source URL, the
    license and the date you checked it.
 4. **Manifest.** Add an entry to [`public/models/manifest.json`](../public/models/manifest.json)
    with its `calibration` block: `strideLength`, `pawHeight`, four `contactPhases`, and the
    spark emitter `tailZ`/`flankZ`/`flankHeight`/`flankWidth`. `pointParts` and `eyeOffsets`
-   are optional. Add `selectors` when the picker/URL id differs from the manifest `id`.
+   are optional; `clip` may be empty when the file's clip is unnamed, and `nonCommercial`
+   marks a CC BY-NC (or similarly restricted) model such as Cat Walk. Add `selectors` when
+   the picker/URL id differs from the manifest `id`.
    Fill in only values you verified from the file or the source page; leave the rest null.
    Manifest order does not set the shipped model: the default is the fallback in
    `src/main.js`, `normalizeState()` in `src/ui/presets.js` and the diff default in

@@ -126,7 +126,7 @@
       "sourceUrl": "https://sketchfab.com/3d-models/cat-walk-915680200c064815bba75e008ba9efb5",
       "creditsFile": "cat-walk-credits.txt",
       "eyes": {
-        "materials": ["pet_s_4cat_Blackeye_mat"]
+        "glintScale": 0.35, "materials": ["pet_s_4cat_Blackeye_mat"]
       },
       "triangles": 4575,
       "bones": 59,
