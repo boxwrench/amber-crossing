@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - main
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # `npm run check` builds the site and runs the plain-node UI checks.
+      # The browser smoke test (`npm run smoke`) is deliberately not run here:
+      # CI runners have no reliable GPU/WebGL, so headless Firefox software
+      # rendering is too slow and flaky to gate a build. Run it locally.
+      - run: npm run check
