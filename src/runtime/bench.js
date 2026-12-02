@@ -20,19 +20,20 @@ export function createBench({ camera, orbit, quality, stats, onStart }) {
   let raf = 0;
   let running = false;
   let phase = 'warmup';
-  let start = 0;
+  let startedAt = 0;
   let last = 0;
   let samples = [];
   let radius = 6.5;
   let previousDamping = false;
   let previousAutoRotate = false;
   let previousAutoRotateSpeed = 0;
+  let hiddenAt = 0;
 
   function drive(now) {
     const target = orbit.target;
     const horizontal = radius * Math.sin(POLAR);
     const vertical = radius * Math.cos(POLAR);
-    const azimuth = (AZIMUTH_SPEED * (now - start)) / 1000;
+    const azimuth = (AZIMUTH_SPEED * (now - startedAt)) / 1000;
     camera.position.set(
       target.x + horizontal * Math.cos(azimuth),
       target.y + vertical,
@@ -86,9 +87,9 @@ export function createBench({ camera, orbit, quality, stats, onStart }) {
     drive(now);
 
     if (phase === 'warmup') {
-      if (now - start >= WARMUP_MS) {
+      if (now - startedAt >= WARMUP_MS) {
         phase = 'record';
-        start = now;
+        startedAt = now;
         last = now;
         samples = [];
         stats?.setBench('bench 0.0/10s');
@@ -97,7 +98,7 @@ export function createBench({ camera, orbit, quality, stats, onStart }) {
     }
 
     if (frameMs > 0 && frameMs <= MAX_FRAME_MS) samples.push(frameMs);
-    const recorded = now - start;
+    const recorded = now - startedAt;
     if (recorded >= DURATION_MS) {
       finish();
       return;
@@ -115,8 +116,8 @@ export function createBench({ camera, orbit, quality, stats, onStart }) {
     if (!enabled || running) return;
     running = true;
     phase = 'warmup';
-    start = performance.now();
-    last = start;
+    startedAt = performance.now();
+    last = startedAt;
     samples = [];
     radius = Math.min(
       Math.max(camera.position.distanceTo(orbit.target), orbit.minDistance ?? 0),
@@ -134,7 +135,15 @@ export function createBench({ camera, orbit, quality, stats, onStart }) {
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (running) last = performance.now();
+    if (!running) return;
+    if (document.hidden) {
+      hiddenAt = performance.now();
+      return;
+    }
+    const gap = hiddenAt ? performance.now() - hiddenAt : 0;
+    if (gap > 0) startedAt += gap;
+    hiddenAt = 0;
+    last = performance.now();
   });
 
   return {
