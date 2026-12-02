@@ -1,6 +1,6 @@
 # Amber Crossing
 
-A real-time Three.js demo of a fox and a gray wolf made of light. Pick a model, orbit the scene, and tune the points, depth of field, grass, fireflies, mist, water and film grade while the animal walks. Every control comes from the live effect registry, and the whole state can be shared as a link.
+A real-time Three.js demo of a fox and a gray wolf made of light. Pick a model, orbit the scene, and tune the points, depth of field, grass, fireflies, mist, water and film grade while the animal walks. Every effect control comes from the live effect registry, and the whole state can be shared as a link.
 
 [**Open the interactive demo**](https://boxwrench.github.io/amber-crossing/)
 
