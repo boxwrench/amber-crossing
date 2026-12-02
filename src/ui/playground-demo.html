@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Amber Crossing — playground UI check</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <main id="stage" aria-label="Playground UI without the 3D scene">
+      <header class="scene-title">
+        <h1>Playground UI check</h1>
+        <p>Stub registry only. The animal is not loaded on this page.</p>
+      </header>
+      <aside class="panel" id="scene-panel" aria-label="Scene controls">
+        <button id="sheet-toggle" type="button" aria-expanded="true" aria-controls="settings">Effects</button>
+        <details id="settings" open>
+          <summary>Effect controls</summary>
+          <label class="model-picker" for="model">
+            <span>Model</span>
+            <span class="model-select">
+              <select id="model">
+                <option value="fox">Fox</option>
+                <option value="wolf">Gray wolf</option>
+              </select>
+            </span>
+          </label>
+          <div id="presets" class="presets" role="group" aria-label="Presets"></div>
+          <div id="playground" class="playground" aria-label="Effects"></div>
+          <div class="share">
+            <button id="share-link" type="button">Copy link</button>
+            <button id="share-json" type="button">Copy config (JSON)</button>
+          </div>
+          <p id="share-status" role="status" aria-live="polite"></p>
+          <p id="ui-status" role="status" aria-live="polite"></p>
+        </details>
+      </aside>
+      <pre id="state-dump" aria-label="Current playground state as JSON"></pre>
+    </main>
+    <script type="module" src="./playground-demo.js"></script>
+  </body>
+</html>
