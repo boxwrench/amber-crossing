@@ -120,6 +120,12 @@ async function start() {
     onResume: () => { previous = undefined; },
   });
   const bench = createBench({ camera, orbit, quality, stats, onStart: () => setPaused(false) });
+  const qualityStrip = document.getElementById('quality-strip');
+
+  function updateQualityStrip() {
+    if (!qualityStrip) return;
+    qualityStrip.textContent = `Quality ${quality.tier} · ${quality.renderScale.toFixed(2)}×`;
+  }
 
   function apply(settings) {
     tint.setHSL(settings.hue / 360, 0.89, 0.59, THREE.SRGBColorSpace);
@@ -137,18 +143,31 @@ async function start() {
     grade.enabled = settings.grade > 0;
     stats.setPoints(settings.showMesh ? 0 : density);
     stats.setQuality(quality.tier, quality.renderScale);
+    updateQualityStrip();
     visibility.invalidate();
   }
+  let appliedPreset = null;
   let settings;
   const { playground } = bootPlayground({
     registry,
     initial: sharedState,
     onChange: (state) => {
       settings = toSceneSettings(state);
-      apply(settings);
+      let resized = false;
+      if (state.preset !== appliedPreset) {
+        appliedPreset = state.preset;
+        if (state.preset === 'low-power') {
+          resized = quality.setMode('low');
+        } else if (['phosphor', 'minimal', 'cinematic', 'reset'].includes(state.preset)) {
+          resized = quality.setMode('auto');
+        }
+      }
+      if (resized) resize();
+      else apply(settings);
     },
   });
   settings = toSceneSettings(playground.getState());
+  appliedPreset = playground.getState().preset;
   function applyReproTime() {
     if (!reproTime) return;
     time = reproTime;

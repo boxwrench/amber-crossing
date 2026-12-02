@@ -80,6 +80,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .effect-hint { font-size: 0.75rem; color: #d8b98a; margin: 0.4rem 0 0; }
 .share { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.85rem; }
 #share-status, #ui-status { font-size: 0.78rem; color: #e9c9a0; margin: 0.4rem 0 0; min-height: 1.1em; }
+.quality-strip { font-size: 0.78rem; color: #aebbc0; margin: 0.55rem 0 0; font-variant-numeric: tabular-nums; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #state-dump { position: absolute; left: 0.9rem; bottom: 0.9rem; max-width: calc(100% - 22rem); max-height: 42svh; overflow: auto; margin: 0; font-size: 0.72rem; line-height: 1.35; color: #aebbc0; }
 
