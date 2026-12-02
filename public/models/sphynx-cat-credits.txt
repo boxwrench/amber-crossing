@@ -1,9 +1,12 @@
 Sphynx Cat - Rigged & Animated (10 Anims)
 https://sketchfab.com/3d-models/none-0b86bde7a8b64fd7a459035b339a790f
 
-Model, rig and animation by Animal Animator, CC BY 4.0
-https://sketchfab.com/3d-models/none-0b86bde7a8b64fd7a459035b339a790f
+Model, rig and animation by Animal Animator (https://animalanimator.com), CC BY 4.0
 https://creativecommons.org/licenses/by/4.0/
+
+The author asks for this credit: "Sphynx Cat by https://animalanimator.com",
+with a link to the full model article:
+https://animalanimator.com/the-ultimate-sphinx-cat-reference-for-animal-animators/
 
 Checked: 2026-12-02
 
