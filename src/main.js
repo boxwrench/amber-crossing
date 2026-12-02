@@ -92,6 +92,9 @@ async function start() {
   const sharedState = readStateFromLocation(registry);
   const requestedKind = params.get('model') ?? sharedState?.model;
   const initialKind = requestedKind === 'wolf' || requestedKind === 'fox' ? requestedKind : 'fox';
+  if (sharedState && sharedState.model !== initialKind) {
+    sharedState.model = initialKind;
+  }
   let animal = await loadAnimal(initialKind, dof, palette);
   const animals = new Map([[animal.kind, animal]]);
   scene.add(animal.root);
