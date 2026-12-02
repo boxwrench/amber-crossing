@@ -239,6 +239,24 @@ Instanced point strands fill a disc around the animal and fade out at its edge. 
 | --- | --- | --- |
 | Grass intensity | 0–1 (step 0.05) | 0.8 |
 
+### Forest `forest`
+
+**Cost:** medium
+
+Places dotted trees and leaf clusters around the path.
+
+Up to twelve point-strand trees stand in a loose ring beyond the grass: a leaning trunk, branch strands and soft leaf blobs that breathe in a slow two-sine wind. Far trees are thinned and their survivors brightened, and off-screen points are culled in the vertex shader.
+
+| Without | With |
+| --- | --- |
+| ![Forest without](media/effects/forest-off.jpg) | ![Forest with](media/effects/forest-on.jpg) |
+
+**Parameters**
+
+| Parameter | Range | Default |
+| --- | --- | --- |
+| Forest density | 0–1 (step 0.05) | 0.6 |
+
 ### Animal light `animal-light`
 
 **Cost:** low
@@ -337,7 +355,7 @@ No parameters.
 
 Keeps the head still instead of following the camera.
 
-By default the head bone turns toward the camera inside a small clamped arc. Enable this switch to hold the head in the walk pose and skip that per-frame bone adjustment.
+By default the head and a share of its neck bones turn toward the camera inside a small clamped arc. Enable this switch to hold the head in the walk pose and skip that per-frame bone adjustment.
 
 | Without | With |
 | --- | --- |
