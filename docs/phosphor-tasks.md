@@ -6,7 +6,7 @@ panel working. Check the result in a screenshot at a fixed camera before moving 
 
 ## Phase 1: quick wins (mostly `src/main.js` and `src/scene/point-shader.js`)
 
-- [ ] **0. Repro hooks.** Add `?yaw=&h=&d=&t=&pause` URL params so before/after screenshots
+- [x] **0. Repro hooks.** Add `?yaw=&h=&d=&t=&pause` URL params so before/after screenshots
       match. Do this first so every later task can be checked against the same frame.
 - [ ] **1. Grade pass.** `ShaderPass` after `OutputPass`: chromatic aberration (~0.002),
       vignette, black-point 0.06, animated grain (~0.025). Add a "Grade" slider (0 = off).

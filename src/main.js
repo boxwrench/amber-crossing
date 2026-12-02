@@ -27,6 +27,21 @@ async function start() {
   const initialTarget = new THREE.Vector3(0, compact ? 0.43 : 0.85, 0.06);
   camera.position.copy(initialPosition);
 
+  // Debug/repro hooks: ?yaw=&h=&d=&t=&pause=1 freezes a reproducible frame.
+  const params = new URLSearchParams(location.search);
+  const reproYaw = Number(params.get('yaw')) || 0;
+  const reproHeight = params.has('h') ? Number(params.get('h')) : null;
+  const reproDistance = params.has('d') ? Number(params.get('d')) : null;
+  const reproTime = Number(params.get('t')) || 0;
+  if (reproHeight !== null || reproDistance !== null || reproYaw !== 0) {
+    const distance = reproDistance ?? initialPosition.distanceTo(initialTarget);
+    camera.position.set(
+      initialTarget.x + Math.sin(reproYaw) * distance,
+      reproHeight ?? initialPosition.y,
+      initialTarget.z + Math.cos(reproYaw) * distance,
+    );
+  }
+
   const orbit = new OrbitControls(camera, renderer.domElement);
   orbit.target.copy(initialTarget);
   orbit.enableDamping = true;
@@ -58,7 +73,7 @@ async function start() {
   let walkTime = 0;
   let lastZ = 0;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  let paused = motion.matches;
+  let paused = motion.matches || params.get('pause') === '1';
   const tint = new THREE.Color();
   const play = document.getElementById('play');
   const restart = document.getElementById('restart');
@@ -73,6 +88,13 @@ async function start() {
     bloom.strength = settings.bloom;
   }
   const settings = makeControls(apply);
+  function applyReproTime() {
+    if (!reproTime) return;
+    time = reproTime;
+    walkTime = reproTime * settings.speed;
+    animal.reset(walkTime);
+  }
+  applyReproTime();
 
   function resize() {
     const width = Math.max(1, viewport.clientWidth);
@@ -117,6 +139,7 @@ async function start() {
       animal = next;
       rewind();
       apply(settings);
+      applyReproTime();
       scene.add(animal.root);
       status.textContent = '';
     } catch (error) {

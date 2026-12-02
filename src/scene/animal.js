@@ -268,5 +268,12 @@ export async function loadAnimal(kind) {
   }
 
   pose(0);
-  return { kind, root, update, apply, sampleSparkOrigin, reset: () => { lastWalkTime = 0; } };
+  return {
+    kind,
+    root,
+    update,
+    apply,
+    sampleSparkOrigin,
+    reset(walkTime = 0) { lastWalkTime = walkTime; },
+  };
 }
