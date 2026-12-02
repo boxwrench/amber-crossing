@@ -21,7 +21,7 @@ const sliders = [
 
 export function makeControls(onChange) {
   const defaults = Object.fromEntries(sliders.map(({ key, value }) => [key, value]));
-  const state = { ...defaults, footfalls: true, showMesh: false };
+  const state = { ...defaults, footfalls: true, showMesh: false, fixedHead: false };
   const settings = document.getElementById('settings');
   settings.open = !matchMedia('(max-width: 680px)').matches;
   const container = document.getElementById('sliders');
@@ -52,6 +52,7 @@ export function makeControls(onChange) {
 
   const footfalls = document.getElementById('footfalls');
   const showMesh = document.getElementById('show-mesh');
+  const fixedHead = document.getElementById('fixed-head');
   footfalls.addEventListener('change', () => {
     state.footfalls = footfalls.checked;
     onChange(state);
@@ -60,10 +61,15 @@ export function makeControls(onChange) {
     state.showMesh = showMesh.checked;
     onChange(state);
   });
+  fixedHead.addEventListener('change', () => {
+    state.fixedHead = fixedHead.checked;
+    onChange(state);
+  });
   document.getElementById('reset').addEventListener('click', () => {
-    Object.assign(state, defaults, { footfalls: true, showMesh: false });
+    Object.assign(state, defaults, { footfalls: true, showMesh: false, fixedHead: false });
     footfalls.checked = true;
     showMesh.checked = false;
+    fixedHead.checked = false;
     refresh.forEach((update) => update());
     onChange(state);
   });

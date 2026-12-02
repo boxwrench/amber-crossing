@@ -266,8 +266,19 @@ export async function loadAnimal(kind, dof, palette) {
   const vertex = new THREE.Vector3();
   const contact = new THREE.Vector3();
   let lastWalkTime = 0;
+  let headLookEnabled = true;
 
   const eyeOffsets = model.eyeOffsets ?? [];
+  const faceLocal = new THREE.Vector3();
+  if (eyeOffsets.length === 2) {
+    faceLocal
+      .set(
+        (eyeOffsets[0][0] + eyeOffsets[1][0]) * 0.5,
+        (eyeOffsets[0][1] + eyeOffsets[1][1]) * 0.5,
+        (eyeOffsets[0][2] + eyeOffsets[1][2]) * 0.5,
+      )
+      .normalize();
+  }
   const eyeRadius = bodyHeight * model.scale * 0.025;
   const eyeWorld = [new THREE.Vector3(), new THREE.Vector3()];
   const eyeUniforms = {
@@ -303,7 +314,37 @@ export async function loadAnimal(kind, dof, palette) {
     bones.update();
   }
 
-  function update(time, walkTime, onStep) {
+  const headWorldPos = new THREE.Vector3();
+  const faceDir = new THREE.Vector3();
+  const camDir = new THREE.Vector3();
+  const parentQuat = new THREE.Quaternion();
+  const parentInverse = new THREE.Quaternion();
+  const headWorldQuat = new THREE.Quaternion();
+  const delta = new THREE.Quaternion();
+  const identity = new THREE.Quaternion();
+  const adjusted = new THREE.Quaternion();
+  const MAX_HEAD_ANGLE = 0.65;
+
+  // Rotate the head bone so its face aims at the camera, clamped to a small
+  // arc so the neck never twists unnaturally.
+  function applyHeadLook(cameraPosition) {
+    if (!headBone || faceLocal.lengthSq() === 0) return;
+    headBone.getWorldPosition(headWorldPos);
+    headBone.getWorldQuaternion(headWorldQuat);
+    faceDir.copy(faceLocal).applyQuaternion(headWorldQuat).normalize();
+    camDir.copy(cameraPosition).sub(headWorldPos).normalize();
+    delta.setFromUnitVectors(faceDir, camDir);
+    const angle = 2 * Math.acos(Math.min(1, Math.abs(delta.w)));
+    if (angle > MAX_HEAD_ANGLE) delta.slerp(identity, 1 - MAX_HEAD_ANGLE / angle);
+    headBone.parent.getWorldQuaternion(parentQuat);
+    parentInverse.copy(parentQuat).invert();
+    adjusted.copy(delta).multiply(parentQuat).multiply(headBone.quaternion).premultiply(parentInverse);
+    headBone.quaternion.copy(adjusted);
+    headBone.updateMatrixWorld(true);
+    bones.update();
+  }
+
+  function update(time, walkTime, onStep, cameraPosition) {
     for (const paw of paws) {
       const previousCycle = Math.floor(lastWalkTime / walk.duration - paw.phase);
       const currentCycle = Math.floor(walkTime / walk.duration - paw.phase);
@@ -318,6 +359,7 @@ export async function loadAnimal(kind, dof, palette) {
       onStep(contact, paw.end > 0 ? 1 : 0.72);
     }
     pose(walkTime);
+    if (cameraPosition && headLookEnabled) applyHeadLook(cameraPosition);
     lastWalkTime = walkTime;
     uniforms.uTime.value = time;
     if (eyePoints) {
@@ -341,6 +383,7 @@ export async function loadAnimal(kind, dof, palette) {
     uniforms.uAccentAmount.value = settings.accent;
     uniforms.uColor.value.copy(tint);
     ghostStrength.value = settings.ghostLight;
+    headLookEnabled = !settings.fixedHead;
     eyeUniforms.uPixelRatio.value = pixelRatio;
     eyeUniforms.uIntensity.value = settings.eyes * 2.0;
     eyeUniforms.uColor.value.copy(tint).lerp(new THREE.Color(1, 1, 1), 0.72);

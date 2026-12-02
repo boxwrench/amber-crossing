@@ -203,7 +203,7 @@ async function start() {
       time += delta;
       walkTime += delta * settings.speed;
     }
-    animal.update(time, walkTime, (point, strength) => floor.stamp(point, strength, time));
+    animal.update(time, walkTime, (point, strength) => floor.stamp(point, strength, time), camera.position);
     const z = animal.root.position.z;
     camera.position.z += z - lastZ;
     orbit.target.z += z - lastZ;
