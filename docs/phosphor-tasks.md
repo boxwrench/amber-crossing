@@ -33,7 +33,7 @@ panel working. Check the result in a screenshot at a fixed camera before moving 
       shimmer. Keep the existing paw prints and ripples.
 - [x] **8. Fireflies.** 20 to 60 slow drifting points near the animal, accent colour,
       through the shared DoF helper.
-- [ ] **9. Grass.** Instanced point strands only within about 2.4 m of the animal, with a
+- [x] **9. Grass.** Instanced point strands only within about 2.4 m of the animal, with a
       fade-out at that edge and a two-sine sway.
 - [ ] **10. Animal as light.** Brighten floor and grass by `exp(-d²/k)` to the animal.
 - [ ] **11. Head-look and "Fixed head" toggle.** Rotate the head bone toward the camera,

@@ -10,6 +10,7 @@ import { makeFloor } from './scene/floor.js';
 import { loadAnimal } from './scene/animal.js';
 import { makeSparkTrail } from './scene/spark-trail.js';
 import { makeFireflies } from './scene/fireflies.js';
+import { makeGrass } from './scene/grass.js';
 import { makeDofUniforms } from './scene/dof.js';
 import { makePaletteUniforms } from './scene/palette.js';
 import { GradeShader } from './scene/grade.js';
@@ -75,7 +76,8 @@ async function start() {
   const floor = makeFloor(dof);
   const sparkTrail = makeSparkTrail(dof, palette);
   const fireflies = makeFireflies(dof, palette);
-  scene.add(floor.mesh, sparkTrail.points, fireflies.points);
+  const grass = makeGrass(dof);
+  scene.add(floor.mesh, sparkTrail.points, fireflies.points, grass.points);
   const requestedKind = params.get('model');
   const initialKind = requestedKind === 'wolf' || requestedKind === 'fox' ? requestedKind : 'fox';
   let animal = await loadAnimal(initialKind, dof, palette);
@@ -103,6 +105,7 @@ async function start() {
     floor.apply(settings, tint);
     sparkTrail.apply(settings.showMesh ? 0 : settings.sparkTrail, tint, pixelRatio);
     fireflies.apply(settings, pixelRatio);
+    grass.apply(settings, tint, pixelRatio);
     bloom.strength = settings.bloom;
     grade.uniforms.uAmount.value = settings.grade;
   }
@@ -211,6 +214,7 @@ async function start() {
     floor.update(animal.root.position, time);
     sparkTrail.update(time, z, animal.sampleSparkOrigin);
     fireflies.update(time, animal.root.position);
+    grass.update(time, animal.root.position);
     grade.uniforms.uTime.value = time;
     composer.render();
   });
