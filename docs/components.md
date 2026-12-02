@@ -47,12 +47,13 @@ are spec types for the playground; they depend on loader changes that do not exi
 - **Clip.** One clip named `Walk` that loops cleanly: first and last pose match, feet do
   not slide. The loader reads the clip name from the manifest `clip` field and looks for
   that exact name; it does not guess. Extra clips are allowed.
-- **Eyes.** Optional. If the model has separate eye geometry or eye bones, list the
+- **Eyes.** Optional. If the model has `eye.L`/`eye.R` bones, the loader places the
+  glints and the occluder cut-outs at their bind-pose positions. Otherwise it falls back
+  to `calibration.eyeOffsets`, two `[x, y, z]` head-local positions, and omits the
+  glints when neither is available. If the model has separate eye geometry, list the
   material names in the manifest `eyes.materials` hint; the loader hides those meshes.
-  Glints are placed at `calibration.eyeOffsets`, two `[x, y, z]` positions in model
-  space, and are omitted when the offsets are absent. The wolf has an `Eye_Amber`
-  material (hidden at runtime); the fox has no separate eye mesh but does have glint
-  offsets.
+  The wolf has an `Eye_Amber` material (hidden at runtime); the fox has no separate eye
+  mesh but does have glint offsets.
 - **Textures.** Embedded and small. The point shader reads only the base colour texture
   and `COLOR_0` vertex markings. Normal maps and other maps are dead weight here.
 - **Names.** Keep node, mesh and material names stable and unique. The loader keys
@@ -127,7 +128,8 @@ model means adding a manifest entry rather than editing the loader:
 - `calibration.tailZ`, `flankZ`, `flankHeight`, `flankWidth` — spark trail emitter
   regions.
 - `calibration.pointParts` — optional per-material point fractions; omit for all points.
-- `calibration.eyeOffsets` — optional two eye positions in model space for glints.
+- `calibration.eyeOffsets` — optional two head-local eye positions for glints, used
+  when the model has no `eye.L`/`eye.R` bones.
 - `selectors` — optional alternate ids for URLs and the model picker. `gray-wolf` uses
   `wolf`, which keeps the existing `?model=wolf` link and `fox`/`wolf` picker values.
 

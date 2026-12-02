@@ -183,6 +183,14 @@ function findPawBones(bones) {
   return paws.every(Boolean) ? paws : [];
 }
 
+function findNeckBones(bones) {
+  const lower = findBone(bones, 'neck_01') ?? findBone(bones, 'neck1');
+  const upper = findBone(bones, 'neck_02') ?? findBone(bones, 'neck2');
+  if (lower || upper) return { lower, upper };
+  const only = bones.bones.find((bone) => /neck/i.test(bone.name));
+  return { lower: only ?? null, upper: null };
+}
+
 // Sample the walk clip once to recover the model's animated size, ground level
 // and gait. The clip is the source of truth: stride comes from the no-slip body
 // advance implied by each paw's stance travel, and touchdown phases come from
@@ -584,7 +592,25 @@ export async function loadAnimal(kind, dof, palette, renderer) {
   let lastWalkTime = 0;
   let headLookEnabled = true;
 
-  const eyeOffsets = model.eyeOffsets ?? [];
+  // Prefer the model's eye bones when it has them: their bind-pose positions
+  // are the exact glint and occluder-cut-out anchors. Models without eye bones
+  // fall back to the manifest offsets.
+  const eyeBones = [findBone(bones, 'eye.L'), findBone(bones, 'eye.R')];
+  const useEyeBones = Boolean(headBone && eyeBones[0] && eyeBones[1]);
+  let eyeOffsets = model.eyeOffsets ?? [];
+  if (useEyeBones) {
+    const headBindInverse = bones.boneInverses[bones.bones.indexOf(headBone)];
+    eyeOffsets = eyeBones.map((bone) => {
+      const eyeBind = new THREE.Matrix4()
+        .copy(bones.boneInverses[bones.bones.indexOf(bone)])
+        .invert();
+      return new THREE.Vector3()
+        .setFromMatrixPosition(eyeBind)
+        .applyMatrix4(headBindInverse)
+        .toArray();
+    });
+  }
+  console.info(`[animal] ${model.id}: eye glints from ${useEyeBones ? 'eye bones' : 'manifest offsets'}.`);
   const faceLocal = new THREE.Vector3();
   if (eyeOffsets.length === 2) {
     faceLocal
@@ -597,6 +623,7 @@ export async function loadAnimal(kind, dof, palette, renderer) {
   }
   const eyeRadius = bodyHeight * scale * 0.025;
   const eyeWorld = [new THREE.Vector3(), new THREE.Vector3()];
+  const eyeLocalScratch = new THREE.Vector3();
   const eyeUniforms = {
     ...dof,
     uSize: { value: 3.2 },
@@ -605,8 +632,9 @@ export async function loadAnimal(kind, dof, palette, renderer) {
     uColor: { value: new THREE.Color() },
   };
   let eyePoints = null;
+  let eyeGeometry = null;
   if (headBone && eyeOffsets.length === 2) {
-    const eyeGeometry = new THREE.BufferGeometry();
+    eyeGeometry = new THREE.BufferGeometry();
     eyeGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
       ...eyeOffsets[0], ...eyeOffsets[1],
     ]), 3));
@@ -630,6 +658,14 @@ export async function loadAnimal(kind, dof, palette, renderer) {
     bones.update();
   }
 
+  const { lower: neckLower, upper: neckUpper } = findNeckBones(bones);
+  const hasNeck = Boolean(neckLower || neckUpper);
+  const headChain = [
+    { bone: neckLower, share: neckLower ? (neckUpper ? 0.15 : 0.35) : 0 },
+    { bone: neckUpper, share: neckUpper ? (neckLower ? 0.2 : 0.35) : 0 },
+    { bone: headBone, share: hasNeck ? 0.65 : 1 },
+  ].filter(({ bone, share }) => bone && share > 0);
+
   const headWorldPos = new THREE.Vector3();
   const faceDir = new THREE.Vector3();
   const camDir = new THREE.Vector3();
@@ -637,12 +673,15 @@ export async function loadAnimal(kind, dof, palette, renderer) {
   const parentInverse = new THREE.Quaternion();
   const headWorldQuat = new THREE.Quaternion();
   const delta = new THREE.Quaternion();
+  const partial = new THREE.Quaternion();
   const identity = new THREE.Quaternion();
   const adjusted = new THREE.Quaternion();
   const MAX_HEAD_ANGLE = 0.65;
 
-  // Rotate the head bone so its face aims at the camera, clamped to a small
-  // arc so the neck never twists unnaturally.
+  // Rotate the head and a share of its neck bones so the face aims at the
+  // camera, clamped to a small arc so the neck never twists unnaturally. The
+  // shares sum to one about the same axis, so the head reaches the clamped
+  // rotation while the neck bends with it. Ear and jaw bones are left alone.
   function applyHeadLook(cameraPosition) {
     if (!headBone || faceLocal.lengthSq() === 0) return;
     headBone.getWorldPosition(headWorldPos);
@@ -652,11 +691,14 @@ export async function loadAnimal(kind, dof, palette, renderer) {
     delta.setFromUnitVectors(faceDir, camDir);
     const angle = 2 * Math.acos(Math.min(1, Math.abs(delta.w)));
     if (angle > MAX_HEAD_ANGLE) delta.slerp(identity, 1 - MAX_HEAD_ANGLE / angle);
-    headBone.parent.getWorldQuaternion(parentQuat);
-    parentInverse.copy(parentQuat).invert();
-    adjusted.copy(delta).multiply(parentQuat).multiply(headBone.quaternion).premultiply(parentInverse);
-    headBone.quaternion.copy(adjusted);
-    headBone.updateMatrixWorld(true);
+    for (const { bone, share } of headChain) {
+      bone.parent.getWorldQuaternion(parentQuat);
+      parentInverse.copy(parentQuat).invert();
+      partial.copy(identity).slerp(delta, share);
+      adjusted.copy(partial).multiply(parentQuat).multiply(bone.quaternion).premultiply(parentInverse);
+      bone.quaternion.copy(adjusted);
+    }
+    root.updateMatrixWorld(true);
     bones.update();
   }
 
@@ -680,13 +722,20 @@ export async function loadAnimal(kind, dof, palette, renderer) {
     uniforms.uTime.value = time;
     if (eyePoints) {
       for (let i = 0; i < 2; i++) {
-        eyeWorld[i].set(...eyeOffsets[i]).applyMatrix4(headBone.matrixWorld);
+        if (useEyeBones) {
+          eyeBones[i].getWorldPosition(eyeWorld[i]);
+          eyeLocalScratch.copy(eyeWorld[i]);
+          headBone.worldToLocal(eyeLocalScratch);
+          eyeGeometry.attributes.position.setXYZ(i, eyeLocalScratch.x, eyeLocalScratch.y, eyeLocalScratch.z);
+        } else {
+          eyeWorld[i].set(...eyeOffsets[i]).applyMatrix4(headBone.matrixWorld);
+        }
       }
+      if (useEyeBones) eyeGeometry.attributes.position.needsUpdate = true;
       for (const material of occluders) {
         material.uniforms.uEyeL.value.copy(eyeWorld[0]);
         material.uniforms.uEyeR.value.copy(eyeWorld[1]);
       }
-
     }
   }
 

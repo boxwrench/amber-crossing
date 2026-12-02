@@ -95,7 +95,7 @@ const effects = [
     defaultEnabled: false,
     description: 'Keeps the head still instead of following the camera.',
     longDescription:
-      'By default the head bone turns toward the camera inside a small clamped arc. Enable this switch to hold the head in the walk pose and skip that per-frame bone adjustment.' },
+      'By default the head and a share of its neck bones turn toward the camera inside a small clamped arc. Enable this switch to hold the head in the walk pose and skip that per-frame bone adjustment.' },
 ];
 
 export const registry = effects.map((meta) => ({ meta: { defaultEnabled: true, ...meta } }));
