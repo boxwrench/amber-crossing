@@ -160,16 +160,32 @@ Measured:
   three.js into its own chunk.
 - The wolf GLB is not fetched at startup (build inspection only, not a network
   capture).
+- Headless Chrome (SwiftShader software GL) smoke tests, driven over the DevTools
+  protocol:
+  - The scene renders and the stats strip shows live values.
+  - `?bench=1&quality=high` completes: 212 frames over 10 s, `console.table` and
+    `console.info` fire, `window.__bench` is populated, and the strip shows the
+    final summary.
+  - Under sustained overload the adaptive controller stepped from `high` at
+    1.00x down to `medium` at 0.55x, and the point count dropped from 48,000 to
+    33,600.
+  - `?quality=low` pinned `low`, 1.00x and 21,600 points.
+  - Hiding the tab stopped the animation loop; showing it resumed (no delta
+    jump check beyond the timestamp reset).
+  - While paused, GL draw calls stopped when the camera settled, increased after
+    a settings change, increased after a mouse-drag orbit, and increased again
+    after pressing Play.
 
-Not measured, because this work was done without a visible browser:
+Not measured:
 
-- Real frame times on a mid-range laptop, integrated GPU or phone.
-- Whether the step sizes (0.85 / 0.7 / 0.55) and holds actually avoid visible
-  popping on real hardware.
+- Real frame times on a mid-range laptop, integrated GPU or phone. The
+  SwiftShader numbers (about 47 ms/frame at high) are software rendering and
+  say nothing about real hardware.
+- Whether the step sizes (0.85 / 0.7 / 0.55) and holds avoid visible popping
+  in a real browser at a real frame rate.
 - The real cost of each effect; the budget table is intentionally TODO.
-- Whether the adaptive controller converges or oscillates on a sustained
-  overload. The logic is defensive (clamped inputs, percentile window, holds,
-  cooldowns) but only build-tested.
+- Long-run behaviour of the adaptive controller (convergence, oscillation)
+  beyond a 25 s overload run in software rendering.
 
 Needs visual verification:
 
