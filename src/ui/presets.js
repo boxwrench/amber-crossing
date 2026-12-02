@@ -35,14 +35,14 @@ export const presets = [
     id: 'cinematic',
     name: 'Cinematic',
     hint: 'Soft depth of field, water reflections, and dim ground haze.',
-    enabled: ['depth-of-field', 'grade', 'bloom', 'stream-reflections', 'ground-haze',
+    enabled: ['depth-of-field', 'grade', 'bloom', 'water', 'mist',
       'ghost-light', 'eyes', 'spark-trail', 'fireflies', 'grass', 'animal-light', 'accent'],
     params: {
       'depth-of-field': { aperture: 3.4 },
       grade: { grade: 0.65 },
       bloom: { bloom: 0.8 },
       'animal-light': { animalLight: 0.3 },
-      'ground-haze': { haze: 0.25 },
+      mist: { haze: 0.25 },
     },
   },
   {
@@ -54,7 +54,7 @@ export const presets = [
   },
 ];
 
-export const defaultFlags = { footfalls: true, showMesh: false, fixedHead: false };
+export const defaultFlags = { showMesh: false };
 
 function metasById(registry) {
   return new Map(registry.map((entry) => [entry.meta.id, entry.meta]));

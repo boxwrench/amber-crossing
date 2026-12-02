@@ -121,7 +121,7 @@ export function createPlayground({
     const nameLabel = element('label', 'effect-name');
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
-    checkbox.id = `fx-${meta.id}`;
+    checkbox.id = meta.controlId || `fx-${meta.id}`;
     checkbox.checked = Boolean(state.enabled[meta.id]);
     const nameText = element('span', 'effect-name-text');
     nameText.textContent = meta.name;
