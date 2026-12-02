@@ -24,6 +24,8 @@ const fragmentShader = /* glsl */ `
   uniform float uTime;
   uniform float uFootfalls;
   uniform float uViewportHeight;
+  uniform float uAnimalLight;
+  uniform float uLightK;
   ${dofGlsl}
   varying vec3 vWorld;
   varying float vViewZ;
@@ -68,7 +70,8 @@ const fragmentShader = /* glsl */ `
     float blur = clamp(cocPixels(vViewZ) / 8.0, 0.0, 1.0);
     dots = mix(dots, 0.13, blur * 0.6);
 
-    float exposure = exp(-0.34 * length((world - uSubject.xz) * vec2(1.0, 0.65)));
+    vec2 toSubject = (world - uSubject.xz) * vec2(1.0, 0.75);
+    float exposure = exp(-dot(toSubject, toSubject) / uLightK) * uAnimalLight;
     float light = 0.0;
 
     for (int i = 0; i < ${STEP_SLOTS}; i++) {
@@ -87,7 +90,7 @@ const fragmentShader = /* glsl */ `
     }
 
     vec3 color = vec3(0.0035, 0.007, 0.011);
-    color += uTint * dots * (0.08 + exposure * 0.48);
+    color += uTint * dots * (0.08 + exposure * 0.8);
     color += uTint * uFootfalls * light * (0.35 + 0.65 * dots);
     float distanceToEye = length(vWorld - cameraPosition);
     float fog = 1.0 - exp(-0.014 * distanceToEye * distanceToEye);
@@ -105,6 +108,8 @@ export function makeFloor(dof) {
     uTime: { value: 0 },
     uFootfalls: { value: 1 },
     uViewportHeight: { value: 1 },
+    uAnimalLight: { value: 0.6 },
+    uLightK: { value: 117.0 },
   };
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(180, 180),
@@ -138,6 +143,7 @@ export function makeFloor(dof) {
     apply(settings, tint) {
       uniforms.uTint.value.copy(tint);
       uniforms.uFootfalls.value = Number(settings.footfalls);
+      uniforms.uAnimalLight.value = settings.animalLight;
     },
   };
 }

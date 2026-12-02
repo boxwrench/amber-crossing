@@ -11,6 +11,7 @@ const vertexShader = /* glsl */ `
   uniform float uPixelRatio;
   uniform float uSize;
   uniform float uFadeRadius;
+  uniform float uLightK;
   ${dofGlsl}
   attribute vec3 aRoot;
   attribute vec4 aParams;
@@ -18,6 +19,7 @@ const vertexShader = /* glsl */ `
   varying float vGain;
   varying float vFade;
   varying float vT;
+  varying float vLit;
 
   void main() {
     float t = aParams.w;
@@ -41,16 +43,19 @@ const vertexShader = /* glsl */ `
     vGain = base * base / max(gl_PointSize * gl_PointSize, 1.0);
     vT = t;
     vFade = 1.0 - smoothstep(uFadeRadius * 0.5, uFadeRadius, length(root.xz));
+    vLit = exp(-dot(root.xz, root.xz) / uLightK);
   }
 `;
 
 const fragmentShader = /* glsl */ `
   uniform vec3 uColor;
   uniform float uAmount;
+  uniform float uAnimalLight;
   varying float vBlur;
   varying float vGain;
   varying float vFade;
   varying float vT;
+  varying float vLit;
 
   void main() {
     float r = length(gl_PointCoord * 2.0 - 1.0);
@@ -58,7 +63,8 @@ const fragmentShader = /* glsl */ `
     float disc = 1.0 - smoothstep(0.3, 1.0, r);
     float coverage = mix(core, disc, vBlur);
     float alpha = coverage * vFade * (1.0 - vT * 0.35) * uAmount * 0.55;
-    gl_FragColor = vec4(uColor * vGain * 0.8, alpha);
+    float lit = mix(1.0, 0.3 + 1.3 * vLit, uAnimalLight);
+    gl_FragColor = vec4(uColor * vGain * 0.8 * lit, alpha);
   }
 `;
 
@@ -95,6 +101,8 @@ export function makeGrass(dof) {
     uSize: { value: 2.2 },
     uFadeRadius: { value: RADIUS },
     uAmount: { value: 0.5 },
+    uAnimalLight: { value: 0.6 },
+    uLightK: { value: 117.0 },
     uColor: { value: new THREE.Color() },
   };
   const points = new THREE.Points(geometry, new THREE.ShaderMaterial({
@@ -117,6 +125,7 @@ export function makeGrass(dof) {
     },
     apply(settings, tint, pixelRatio) {
       uniforms.uAmount.value = settings.grass;
+      uniforms.uAnimalLight.value = settings.animalLight;
       uniforms.uColor.value.copy(tint);
       uniforms.uPixelRatio.value = pixelRatio;
       points.visible = settings.grass > 0;
