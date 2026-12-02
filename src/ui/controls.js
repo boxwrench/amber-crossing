@@ -4,6 +4,7 @@ const sliders = [
   { key: 'size', label: 'Point size', min: 0.5, max: 3.5, step: 0.05, value: 1.55 },
   { key: 'energy', label: 'Brightness', min: 0.2, max: 3, step: 0.05, value: 1.35 },
   { key: 'bloom', label: 'Bloom', min: 0, max: 2.5, step: 0.05, value: 0.95 },
+  { key: 'grade', label: 'Grade', min: 0, max: 1, step: 0.05, value: 0.5 },
   { key: 'pulse', label: 'Pulse amount', min: 0, max: 2, step: 0.05, value: 0.7 },
   { key: 'sparkTrail', label: 'Spark trail', min: 0, max: 1, step: 0.05, value: 0.55 },
   { key: 'ghostLight', label: 'Ghost light', min: 0, max: 1, step: 0.05, value: 0.3 },

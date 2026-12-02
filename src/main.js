@@ -4,10 +4,12 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { makeControls } from './ui/controls.js';
 import { makeFloor } from './scene/floor.js';
 import { loadAnimal } from './scene/animal.js';
 import { makeSparkTrail } from './scene/spark-trail.js';
+import { GradeShader } from './scene/grade.js';
 import './ui/style.css';
 
 const status = document.getElementById('status');
@@ -60,6 +62,8 @@ async function start() {
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  const grade = new ShaderPass(GradeShader);
+  composer.addPass(grade);
 
   const floor = makeFloor();
   const sparkTrail = makeSparkTrail();
@@ -86,6 +90,7 @@ async function start() {
     floor.apply(settings, tint);
     sparkTrail.apply(settings.showMesh ? 0 : settings.sparkTrail, tint, pixelRatio);
     bloom.strength = settings.bloom;
+    grade.uniforms.uAmount.value = settings.grade;
   }
   const settings = makeControls(apply);
   function applyReproTime() {
@@ -106,6 +111,7 @@ async function start() {
     renderer.setSize(width, height, false);
     composer.setPixelRatio(pixelRatio);
     composer.setSize(width, height);
+    grade.uniforms.uResolution.value.set(width * pixelRatio, height * pixelRatio);
     apply(settings);
   }
   window.addEventListener('resize', resize);
@@ -175,6 +181,7 @@ async function start() {
     orbit.update();
     floor.update(animal.root.position, time);
     sparkTrail.update(time, z, animal.sampleSparkOrigin);
+    grade.uniforms.uTime.value = time;
     composer.render();
   });
   status.textContent = '';

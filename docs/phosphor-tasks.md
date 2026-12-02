@@ -8,7 +8,7 @@ panel working. Check the result in a screenshot at a fixed camera before moving 
 
 - [x] **0. Repro hooks.** Add `?yaw=&h=&d=&t=&pause` URL params so before/after screenshots
       match. Do this first so every later task can be checked against the same frame.
-- [ ] **1. Grade pass.** `ShaderPass` after `OutputPass`: chromatic aberration (~0.002),
+- [x] **1. Grade pass.** `ShaderPass` after `OutputPass`: chromatic aberration (~0.002),
       vignette, black-point 0.06, animated grain (~0.025). Add a "Grade" slider (0 = off).
 - [ ] **2. Occluder mesh.** Draw the skinned mesh black with `depthWrite`, pushed in along
       normals (~0.15% of body height), plus a Fresnel rim. Far-side points should stop
