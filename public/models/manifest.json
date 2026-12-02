@@ -99,6 +99,40 @@
       "animations": ["Idle", "Walk", "Trot", "Run", "Sit", "Bark"],
       "fileBytes": 4229060,
       "notes": "Over the triangle and size budget; bundled unchanged."
+    },
+    {
+      "id": "cat-walk",
+      "name": "Cat (classic)",
+      "file": "cat-walk.glb",
+      "kind": "skinned-animated",
+      "selectors": ["catwalk"],
+      "clip": "",
+      "fitLength": 3.9,
+      "nonCommercial": true,
+      "calibration": {
+        "pawHeight": 2,
+        "tailZ": -8,
+        "flankZ": 40,
+        "flankHeight": 15,
+        "flankWidth": 3,
+        "pointParts": {
+          "pet_s_4cat_Black_mat": 0.777,
+          "0001_pet_s_4cat_Black": 0.205,
+          "0002_pet_s_4cat_Black": 0.013
+        }
+      },
+      "credit": "\"Cat Walk\" by LostBoyz2078",
+      "license": "CC BY-NC 4.0",
+      "sourceUrl": "https://sketchfab.com/3d-models/cat-walk-915680200c064815bba75e008ba9efb5",
+      "creditsFile": "cat-walk-credits.txt",
+      "eyes": {
+        "glintScale": 0.35, "materials": ["pet_s_4cat_Blackeye_mat"]
+      },
+      "triangles": 4575,
+      "bones": 59,
+      "animations": ["(unnamed)"],
+      "fileBytes": 485784,
+      "notes": "Original Sketchfab file, unchanged. Four primitives each carry their own skin; the loader merges them into one 59-bone skeleton. The single walk clip is unnamed and its last key is a frame short of looping, so the loader closes that seam."
     }
   ]
 }

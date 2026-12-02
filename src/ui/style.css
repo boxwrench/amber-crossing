@@ -31,6 +31,7 @@ h1 { font: 400 clamp(2.2rem, 5vw, 5rem) / 0.95 Georgia, serif; letter-spacing: -
 summary { cursor: pointer; font-size: 0.95rem; font-weight: 600; }
 .model-picker { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.7rem; margin-top: 0.8rem; font-size: 0.875rem; }
 .model-select { position: relative; }
+.model-note { margin: 0.4rem 0 0; font-size: 0.75rem; color: #d8b48a; }
 .model-select::after { content: ''; position: absolute; top: 0.61rem; right: 0.65rem; width: 0.36rem; height: 0.36rem; border: solid #e9b479; border-width: 0 1px 1px 0; transform: rotate(45deg); pointer-events: none; }
 select { appearance: none; padding: 0.33rem 1.65rem 0.33rem 0.55rem; border: 1px solid #48515a; border-radius: 0.35rem; background: #17212a; color: inherit; font: inherit; cursor: pointer; }
 .flags { display: grid; gap: 0.34rem; margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1px solid #2a3540; }

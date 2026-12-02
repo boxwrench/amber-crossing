@@ -66,7 +66,7 @@ function normalizeModel(entry) {
   if (!hasScale && !hasFitLength) {
     throw new Error(`Model "${entry.id}" has no valid scale or fitLength; expected a positive number.`);
   }
-  if (typeof entry.clip !== 'string' || !entry.clip) {
+  if (typeof entry.clip !== 'string') {
     throw new Error(`Model "${entry.id}" has no walk clip name.`);
   }
 
@@ -144,6 +144,7 @@ function normalizeModel(entry) {
     pointParts,
     hiddenMaterials,
     eyeOffsets,
+    glintScale: Number.isFinite(entry.eyes?.glintScale) && entry.eyes.glintScale > 0 ? entry.eyes.glintScale : 1,
   };
 }
 
@@ -169,23 +170,47 @@ const pawQuadrants = [
   { side:  1, end:  1 },
 ];
 
+function normalizeBoneName(name) {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
 function findBone(bones, name) {
-  const normalized = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const normalized = normalizeBoneName(name);
   return bones.bones.find((bone) => bone.name.toLowerCase() === name.toLowerCase())
-    ?? bones.bones.find((bone) => bone.name.toLowerCase().replace(/[^a-z0-9]/g, '') === normalized);
+    ?? bones.bones.find((bone) => normalizeBoneName(bone.name) === normalized);
+}
+
+// Matches prefixed rig bones such as cat_bip-L-Hand, where the plain
+// `hand.L`/`Hips` lookups do not apply.
+function findRigBone(bones, name) {
+  const normalized = normalizeBoneName(name);
+  return bones.bones.find((bone) => normalizeBoneName(bone.name).endsWith(normalized)) ?? null;
+}
+
+function findHipsBone(bones) {
+  return findBone(bones, 'hips') ?? findBone(bones, 'pelvis') ?? findRigBone(bones, 'pelvis');
 }
 
 function findPawBones(bones) {
   const sides = ['L', 'R'];
-  const fronts = sides.map((side) => bones.bones.find((bone) => new RegExp(`^hand[^a-z]*${side}$`, 'i').test(bone.name)));
-  const hinds = sides.map((side) => bones.bones.find((bone) => new RegExp(`^foot[^a-z]*${side}$`, 'i').test(bone.name)));
+  const legacy = (kind) => sides.map((side) => (
+    bones.bones.find((bone) => new RegExp(`^${kind}[^a-z]*${side}$`, 'i').test(bone.name)) ?? null
+  ));
+  const prefixed = (kind) => sides.map((side) => (
+    bones.bones.find((bone) => new RegExp(`(?:^|[^a-z])${side}[^a-z]?${kind}$`, 'i').test(bone.name)) ?? null
+  ));
+  const fronts = legacy('hand').map((bone, index) => bone ?? prefixed('hand')[index]);
+  const hinds = legacy('foot').map((bone, index) => bone ?? prefixed('foot')[index]);
   const paws = [...fronts, ...hinds];
-  return paws.every(Boolean) ? paws : [];
+  return {
+    bones: paws.every(Boolean) ? paws : [],
+    kinds: ['hand', 'hand', 'foot', 'foot'],
+  };
 }
 
 function findNeckBones(bones) {
-  const lower = findBone(bones, 'neck_01') ?? findBone(bones, 'neck1');
-  const upper = findBone(bones, 'neck_02') ?? findBone(bones, 'neck2');
+  const lower = findBone(bones, 'neck_01') ?? findBone(bones, 'neck1') ?? findRigBone(bones, 'neck1');
+  const upper = findBone(bones, 'neck_02') ?? findBone(bones, 'neck2') ?? findRigBone(bones, 'neck2');
   if (lower || upper) return { lower, upper };
   const only = bones.bones.find((bone) => /neck/i.test(bone.name));
   return { lower: only ?? null, upper: null };
@@ -213,12 +238,12 @@ function analyzeWalkClip(mixer, walk, root, bones, body) {
   const size = bounds.getSize(new THREE.Vector3());
 
   const pawBones = findPawBones(bones);
-  const hipsBone = findBone(bones, 'hips');
+  const hipsBone = findHipsBone(bones);
   let strideLength = null;
   let contactPhases = null;
-  if (pawBones.length === 4 && hipsBone) {
+  if (pawBones.bones.length === 4 && hipsBone) {
     const samples = 128;
-    const relative = pawBones.map(() => new Float32Array(samples + 1));
+    const relative = pawBones.bones.map(() => new Float32Array(samples + 1));
     const hipsZ = new Float32Array(samples + 1);
     const hipsPosition = new THREE.Vector3();
     const pawPosition = new THREE.Vector3();
@@ -229,7 +254,7 @@ function analyzeWalkClip(mixer, walk, root, bones, body) {
       hipsBone.getWorldPosition(hipsPosition);
       hipsZ[i] = hipsPosition.z;
       for (let paw = 0; paw < 4; paw++) {
-        pawBones[paw].getWorldPosition(pawPosition);
+        pawBones.bones[paw].getWorldPosition(pawPosition);
         relative[paw][i] = pawPosition.z - hipsPosition.z;
       }
     }
@@ -278,22 +303,97 @@ function analyzeWalkClip(mixer, walk, root, bones, body) {
 
     // The manifest quadrants are keyed off bind-pose X/Z signs, so map each
     // measured phase onto the quadrant its paw bone occupies in bind space.
-    const bindPositions = pawBones.map((bone) => {
+    const bindPositions = pawBones.bones.map((bone) => {
       const index = bones.bones.indexOf(bone);
       const matrix = new THREE.Matrix4().copy(bones.boneInverses[index]).invert();
       return new THREE.Vector3().setFromMatrixPosition(matrix);
     });
+    const usedPaws = new Set();
     contactPhases = pawQuadrants.map((quadrant) => {
-      const match = bindPositions.findIndex((position) => {
+      const match = bindPositions.findIndex((position, index) => {
+        if (usedPaws.has(index)) return false;
         const side = Math.sign(position.x) || quadrant.side;
         const end = Math.sign(position.z) || quadrant.end;
         return side === quadrant.side && end === quadrant.end;
       });
+      if (match >= 0) usedPaws.add(match);
       return match >= 0 ? phases[match] : null;
     });
+    // Bind poses can be mid-stride (the classic cat's right hind paw starts
+    // forward), leaving a quadrant unmatched. Fill those from the remaining
+    // legs using their hand/foot kind for front/back and bind X for left/right.
+    for (let quadrantIndex = 0; quadrantIndex < contactPhases.length; quadrantIndex += 1) {
+      if (contactPhases[quadrantIndex] !== null) continue;
+      const quadrant = pawQuadrants[quadrantIndex];
+      let best = -1;
+      let bestScore = -1;
+      for (let paw = 0; paw < pawBones.bones.length; paw += 1) {
+        if (usedPaws.has(paw)) continue;
+        const sideScore = ((Math.sign(bindPositions[paw].x) || quadrant.side) === quadrant.side) ? 2 : 0;
+        const endScore = ((pawBones.kinds[paw] === 'hand' ? 1 : -1) === quadrant.end) ? 1 : 0;
+        if (sideScore + endScore > bestScore) {
+          bestScore = sideScore + endScore;
+          best = paw;
+        }
+      }
+      if (best >= 0) {
+        contactPhases[quadrantIndex] = phases[best];
+        usedPaws.add(best);
+      }
+    }
   }
 
   return { length: size.z, minY: bounds.min.y, strideLength, contactPhases };
+}
+
+// Some exporters drop the final duplicate key of a cyclic clip, so the last
+// stored frame is one step before the loop point and the mixer snaps back to
+// frame zero. Detect that seam and append the first key at the next grid time
+// so the missing frame is interpolated instead. Clips that already loop are
+// left untouched.
+function closeLoopSeam(clip) {
+  if (clip.tracks.length === 0) return clip;
+  let maxAngle = 0;
+  let maxShift = 0;
+  let step = null;
+  let uniform = true;
+  for (const track of clip.tracks) {
+    const times = track.times;
+    if (times.length < 2) {
+      uniform = false;
+      continue;
+    }
+    const lastStep = times[times.length - 1] - times[times.length - 2];
+    if (step === null) step = lastStep;
+    else if (Math.abs(lastStep - step) > 1e-5 * Math.max(1, Math.abs(step))) uniform = false;
+    const size = track.getValueSize();
+    const first = Array.from(track.values.slice(0, size));
+    const last = Array.from(track.values.slice((times.length - 1) * size));
+    if (track.name.endsWith('.quaternion')) {
+      const length = Math.hypot(...first) * Math.hypot(...last) || 1;
+      const dot = Math.min(1, Math.abs(first.reduce((sum, value, index) => sum + value * last[index], 0)) / length);
+      maxAngle = Math.max(maxAngle, 2 * Math.acos(dot) * 180 / Math.PI);
+    } else {
+      maxShift = Math.max(maxShift, Math.hypot(...first.map((value, index) => value - last[index])));
+    }
+  }
+  if (maxAngle < 0.5 && maxShift < 1e-3) return clip;
+  if (!uniform || !(step > 0)) return clip;
+
+  for (const track of clip.tracks) {
+    const times = new Float32Array(track.times.length + 1);
+    times.set(track.times);
+    times[times.length - 1] = track.times[track.times.length - 1] + step;
+    const size = track.getValueSize();
+    const values = new Float32Array(track.values.length + size);
+    values.set(track.values);
+    values.set(track.values.slice(0, size), track.values.length);
+    track.times = times;
+    track.values = values;
+  }
+  clip.resetDuration();
+  console.info(`[animal] closed a walk-cycle seam: "${clip.name}" now loops over ${clip.duration.toFixed(3)} s.`);
+  return clip;
 }
 
 const eyeVertex = /* glsl */ `
@@ -413,18 +513,26 @@ export async function loadAnimal(kind, dof, palette, renderer) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(`Could not load ${model.file}: ${detail}`);
   }
-  const walk = THREE.AnimationClip.findByName(gltf.animations, model.clip);
+  // The classic cat's clip is unnamed, so an empty manifest clip means "the
+  // first clip in the file".
+  const walk = (model.clip ? THREE.AnimationClip.findByName(gltf.animations, model.clip) : null)
+    ?? gltf.animations[0];
   if (!walk) {
-    throw new Error(`Model "${model.id}" has no "${model.clip}" animation clip.`);
+    throw new Error(`Model "${model.id}" has no animation clip.`);
   }
+  closeLoopSeam(walk);
   const root = gltf.scene;
+  const skinnedMeshes = [];
+  const hiddenMeshes = [];
   const meshes = [];
   const materialNames = new Set();
   root.traverse((object) => {
     if (!object.isSkinnedMesh) return;
+    skinnedMeshes.push(object);
     materialNames.add(object.material.name);
     if (model.hiddenMaterials.includes(object.material.name)) {
       object.visible = false;
+      hiddenMeshes.push(object);
       return;
     }
     meshes.push(object);
@@ -442,17 +550,70 @@ export async function loadAnimal(kind, dof, palette, renderer) {
   const body = meshes.reduce((largest, mesh) => (
     mesh.geometry.attributes.position.count > largest.geometry.attributes.position.count ? mesh : largest
   ), meshes[0]);
-  const bones = body.skeleton;
+
+  // Models with several skins keep a separate joint list per primitive. Merge
+  // them into one skeleton and remap each primitive's JOINTS_0 indices onto it,
+  // so one bone texture drives every primitive. A model with a single shared
+  // skeleton keeps its original skeleton untouched.
+  let bones = body.skeleton;
+  if (skinnedMeshes.some((mesh) => mesh.skeleton !== bones)) {
+    const boneIndex = new Map();
+    const boneList = [];
+    const inverseList = [];
+    const offsetsBySkeleton = new Map();
+    const remappedGeometries = new Set();
+    for (const mesh of skinnedMeshes) {
+      const skeleton = mesh.skeleton;
+      let offsets = offsetsBySkeleton.get(skeleton);
+      if (!offsets) {
+        offsets = new Map();
+        for (let i = 0; i < skeleton.bones.length; i += 1) {
+          const bone = skeleton.bones[i];
+          if (!boneIndex.has(bone)) {
+            boneIndex.set(bone, boneList.length);
+            boneList.push(bone);
+            inverseList.push(skeleton.boneInverses[i].clone());
+          }
+          offsets.set(i, boneIndex.get(bone));
+        }
+        offsetsBySkeleton.set(skeleton, offsets);
+      }
+      if (!remappedGeometries.has(mesh.geometry)) {
+        const skinIndex = mesh.geometry.attributes.skinIndex;
+        for (let vertex = 0; vertex < skinIndex.count; vertex += 1) {
+          for (let component = 0; component < 4; component += 1) {
+            skinIndex.setComponent(vertex, component, offsets.get(skinIndex.getComponent(vertex, component)));
+          }
+        }
+        skinIndex.needsUpdate = true;
+        remappedGeometries.add(mesh.geometry);
+      }
+    }
+    bones = new THREE.Skeleton(boneList, inverseList);
+    for (const mesh of skinnedMeshes) mesh.bind(bones, mesh.bindMatrix);
+    console.info(
+      `[animal] ${model.id}: merged ${skinnedMeshes.length} skins into ${bones.bones.length} bones.`,
+    );
+  }
   bones.computeBoneTexture();
 
-  // Face +Z. The head/hips direction is a stable facing signal for a quadruped.
   root.updateMatrixWorld(true);
-  const headBone = findBone(bones, 'head') ?? bones.bones.find((bone) => /head/i.test(bone.name));
-  const hipsBone = findBone(bones, 'hips');
+  for (const mesh of skinnedMeshes) mesh.userData.bindWorld ??= mesh.matrixWorld.clone();
+
+  // Face +Z. The head-to-hips direction is a stable facing signal for a
+  // quadruped; rotate about Y whatever horizontal way it points.
+  const headBone = findBone(bones, 'head') ?? findRigBone(bones, 'head')
+    ?? bones.bones.find((bone) => /head/i.test(bone.name));
+  const hipsBone = findHipsBone(bones);
   if (headBone && hipsBone) {
     const headPosition = headBone.getWorldPosition(new THREE.Vector3());
     const hipsPosition = hipsBone.getWorldPosition(new THREE.Vector3());
-    if (headPosition.z < hipsPosition.z) root.rotation.y = Math.PI;
+    const dx = headPosition.x - hipsPosition.x;
+    const dz = headPosition.z - hipsPosition.z;
+    if (dx * dx + dz * dz > 1e-8) {
+      const angle = Math.atan2(dx, dz);
+      if (Math.abs(angle) > 1e-4) root.rotation.y = -angle;
+    }
     root.updateMatrixWorld(true);
   }
 
@@ -512,6 +673,10 @@ export async function loadAnimal(kind, dof, palette, renderer) {
   const bodyHeight = body.geometry.boundingBox.max.y - body.geometry.boundingBox.min.y;
   const autoPawHeight = body.geometry.boundingBox.min.y + 0.05 * bodyHeight;
   const pawHeight = isFiniteNumber(model.pawHeight) ? Math.min(model.pawHeight, autoPawHeight) : autoPawHeight;
+  console.info(
+    `[animal] ${model.id}: stride ${(strideLength * scale).toFixed(3)} m, ` +
+    `phases ${phases.map((phase) => phase.toFixed(3)).join(', ')}, paw height ${pawHeight.toFixed(2)}.`,
+  );
   const occluders = [];
   const occluderFor = (mesh) => {
     if (!mesh.geometry.hasAttribute('normal')) mesh.geometry.computeVertexNormals();
@@ -532,7 +697,9 @@ export async function loadAnimal(kind, dof, palette, renderer) {
     const occluder = occluderFor(mesh);
     mesh.material = occluder;
     mesh.frustumCulled = false;
-    const fraction = model.pointParts ? model.pointParts[sourceMaterial.name] : 1;
+    const fraction = model.pointParts
+      ? (model.pointParts[mesh.name] ?? model.pointParts[sourceMaterial.name] ?? 0)
+      : 1;
     if (!fraction) return { mesh, sourceMaterial, occluder };
 
     const pointMaterial = {
@@ -593,11 +760,12 @@ export async function loadAnimal(kind, dof, palette, renderer) {
   let headLookEnabled = true;
 
   // Prefer the model's eye bones when it has them: their bind-pose positions
-  // are the exact glint and occluder-cut-out anchors. Models without eye bones
-  // fall back to the manifest offsets.
+  // are the exact glint and occluder-cut-out anchors. Without eye bones, use
+  // explicit manifest offsets or derive them from a hidden eye mesh.
   const eyeBones = [findBone(bones, 'eye.L'), findBone(bones, 'eye.R')];
   const useEyeBones = Boolean(headBone && eyeBones[0] && eyeBones[1]);
   let eyeOffsets = model.eyeOffsets ?? [];
+  let eyeFromMesh = false;
   if (useEyeBones) {
     const headBindInverse = bones.boneInverses[bones.bones.indexOf(headBone)];
     eyeOffsets = eyeBones.map((bone) => {
@@ -609,8 +777,33 @@ export async function loadAnimal(kind, dof, palette, renderer) {
         .applyMatrix4(headBindInverse)
         .toArray();
     });
+  } else if (eyeOffsets.length !== 2 && hiddenMeshes.length > 0 && headBone) {
+    const headBindInverse = bones.boneInverses[bones.bones.indexOf(headBone)];
+    const groups = [[], []];
+    const world = new THREE.Vector3();
+    for (const mesh of hiddenMeshes) {
+      const positions = mesh.geometry.attributes.position;
+      for (let i = 0; i < positions.count; i += 1) {
+        world.fromBufferAttribute(positions, i).applyMatrix4(mesh.userData.bindWorld);
+        groups[world.x < 0 ? 0 : 1].push(world.clone());
+      }
+    }
+    if (groups[0].length > 0 && groups[1].length > 0) {
+      eyeOffsets = groups.map((group) => (
+        group
+          .reduce((sum, value) => sum.add(value), new THREE.Vector3())
+          .divideScalar(group.length)
+          .applyMatrix4(headBindInverse)
+          .toArray()
+      ));
+      eyeFromMesh = true;
+    }
   }
-  console.info(`[animal] ${model.id}: eye glints from ${useEyeBones ? 'eye bones' : 'manifest offsets'}.`);
+  const eyeSource = useEyeBones ? 'eye bones' : (eyeFromMesh ? 'eye mesh' : 'manifest offsets');
+  console.info(
+    `[animal] ${model.id}: eye glints from ${eyeSource}` +
+    `${eyeOffsets.length === 2 ? ` at ${eyeOffsets.flat().map((v) => v.toFixed(3)).join(', ')}` : ''}.`,
+  );
   const faceLocal = new THREE.Vector3();
   if (eyeOffsets.length === 2) {
     faceLocal
@@ -626,7 +819,7 @@ export async function loadAnimal(kind, dof, palette, renderer) {
   const eyeLocalScratch = new THREE.Vector3();
   const eyeUniforms = {
     ...dof,
-    uSize: { value: 3.2 },
+    uSize: { value: 3.2 * model.glintScale },
     uPixelRatio: { value: 1 },
     uIntensity: { value: 2.0 },
     uColor: { value: new THREE.Color() },
@@ -750,7 +943,7 @@ export async function loadAnimal(kind, dof, palette, renderer) {
     ghostStrength.value = settings.ghostLight;
     headLookEnabled = !settings.fixedHead;
     eyeUniforms.uPixelRatio.value = pixelRatio;
-    eyeUniforms.uIntensity.value = settings.eyes * 2.0;
+    eyeUniforms.uIntensity.value = settings.eyes * 2.0 * model.glintScale;
     eyeUniforms.uColor.value.copy(tint).lerp(new THREE.Color(1, 1, 1), 0.72);
     if (eyePoints) eyePoints.visible = settings.eyes > 0 && !settings.showMesh;
     for (const { mesh, sourceMaterial, occluder, geometry, points, ghostPoints, fraction } of parts) {

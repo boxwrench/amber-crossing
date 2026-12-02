@@ -72,6 +72,9 @@
         "license": {
           "type": "string"
         },
+        "nonCommercial": {
+          "type": "boolean"
+        },
         "sourceUrl": {
           "type": "string",
           "format": "uri"
@@ -83,6 +86,7 @@
           "type": ["object", "null"],
           "additionalProperties": false,
           "properties": {
+            "glintScale": { "type": "number", "exclusiveMinimum": 0 },
             "materials": {
               "type": "array",
               "items": { "type": "string" }
@@ -127,7 +131,7 @@
             "required": ["file", "clip", "calibration"],
             "properties": {
               "file": { "type": "string" },
-              "clip": { "type": "string", "minLength": 1 }
+              "clip": { "type": "string" }
             }
           }
         },

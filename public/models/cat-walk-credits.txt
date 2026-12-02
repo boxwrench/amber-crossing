@@ -1,0 +1,15 @@
+Cat Walk
+https://sketchfab.com/3d-models/cat-walk-915680200c064815bba75e008ba9efb5
+
+Model, rig and animation by LostBoyz2078 (https://sketchfab.com/LostModels2025),
+published 2023-03-28, CC BY-NC 4.0 (Attribution-NonCommercial)
+https://creativecommons.org/licenses/by-nc/4.0/
+
+NON-COMMERCIAL ONLY. This model may be used and shared with credit, but not
+for commercial purposes. Because it is bundled in this repository, treat the
+demo and any copy of this model as non-commercial.
+
+Checked: 2026-12-02
+
+The bundled GLB is the original file as downloaded from Sketchfab, unchanged.
+It is also the cat model used by the Phosphor demo that inspired this project.
