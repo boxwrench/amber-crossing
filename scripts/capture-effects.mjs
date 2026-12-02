@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // Captures the before/after stills and presets used by docs/effects-gallery.md.
 //
-// The script builds the site when dist/ is missing, starts `vite preview` on
-// port 4322, launches headless Firefox through Playwright, and photographs a
-// frozen frame for every togglable effect (defaults with the effect off, then
-// on) plus every preset. Frames are held identical with the repro hooks in
-// src/main.js (?yaw=&h=&d=&t=&pause=1&model=) and the share-state hash from
-// src/ui/share.js, with the control panel hidden.
+// The script rebuilds the site when dist/ is missing or stale, starts
+// `vite preview` on port 4322, launches headless Firefox through Playwright,
+// and photographs a frozen frame for every togglable effect (defaults with the
+// effect off, then on) plus every preset. Frames are held identical with the
+// repro hooks in src/main.js (?yaw=&h=&d=&t=&pause=1&model=) and the share-state
+// hash from src/ui/share.js, with the control panel hidden.
 //
 // Re-running is cheap: an image is only recaptured when it is older than the
-// newest file under src/ (or --force is passed). The markdown gallery is
-// always regenerated from the effect registry so it cannot drift.
+// newest source file (or --force is passed). The markdown gallery is always
+// regenerated from the effect registry so it cannot drift.
 
 import { createRequire } from 'node:module';
 import { spawn, spawnSync } from 'node:child_process';
