@@ -1,0 +1,8 @@
+Component name
+Source page URL
+License: <name and version>
+License URL: <url>
+Author/creator: <name>
+Author URL: <url>
+Download/checked date: YYYY-MM-DD
+Notes: <what was changed, or "bundled unchanged">
