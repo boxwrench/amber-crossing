@@ -10,6 +10,7 @@ const sliders = [
   { key: 'sparkTrail', label: 'Spark trail', min: 0, max: 1, step: 0.05, value: 0.55 },
   { key: 'ghostLight', label: 'Ghost light', min: 0, max: 1, step: 0.05, value: 0.3 },
   { key: 'eyes', label: 'Eyes', min: 0, max: 1, step: 0.05, value: 1 },
+  { key: 'fireflies', label: 'Fireflies', min: 0, max: 1, step: 0.05, value: 0.6 },
   { key: 'hue', label: 'Hue', min: 0, max: 359, step: 1, value: 36, format: (value) => `${value}°` },
   { key: 'accent', label: 'Accent', min: 0, max: 1, step: 0.05, value: 0.5 },
   { key: 'speed', label: 'Walk speed', min: 0.15, max: 1.5, step: 0.05, value: 0.7,
