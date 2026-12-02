@@ -1,0 +1,41 @@
+{
+  "components": [
+    {
+      "id": "fox",
+      "name": "Fox",
+      "file": "fox.glb",
+      "kind": "skinned-animated",
+      "clip": "Walk",
+      "scale": 0.027,
+      "credit": "Model by PixelMannen (CC0 1.0); rigging and animation by tomkranis (CC BY 4.0); glTF conversion by AsoboStudio and scurest (CC BY 4.0).",
+      "license": "CC0-1.0 / CC-BY-4.0",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox",
+      "creditsFile": "fox-credits.txt",
+      "eyes": null,
+      "triangles": 576,
+      "bones": 24,
+      "animations": ["Survey", "Walk", "Run"],
+      "fileBytes": 162852
+    },
+    {
+      "id": "gray-wolf",
+      "name": "Gray Wolf",
+      "file": "gray-wolf.glb",
+      "kind": "skinned-animated",
+      "clip": "Walk",
+      "scale": 2.45,
+      "credit": "\"Gray Wolf\" by vinish.dev",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://vinish.dev/free-3d-models/wolves-and-foxes#gray-wolf",
+      "creditsFile": "gray-wolf-credits.txt",
+      "eyes": {
+        "materials": ["Eye_Amber"]
+      },
+      "triangles": 91359,
+      "bones": 31,
+      "animations": ["Idle", "Walk", "Trot", "Run", "Sit", "Bark"],
+      "fileBytes": 4229060,
+      "notes": "Over the triangle and size budget; bundled unchanged."
+    }
+  ]
+}

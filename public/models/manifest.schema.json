@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://boxwrench.github.io/amber-crossing/models/manifest.schema.json",
+  "title": "Amber Crossing component manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["components"],
+  "properties": {
+    "components": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/component" }
+    }
+  },
+  "$defs": {
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "scale",
+        "credit",
+        "license",
+        "sourceUrl",
+        "creditsFile"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": ["string", "null"],
+          "pattern": "^[^/]+\\.glb$"
+        },
+        "kind": {
+          "enum": [
+            "skinned-animated",
+            "static",
+            "procedural",
+            "morph-target-animated"
+          ]
+        },
+        "clip": {
+          "type": ["string", "null"]
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "credit": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        },
+        "sourceUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "creditsFile": {
+          "type": "string"
+        },
+        "eyes": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "materials": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "nodes": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "bones": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        },
+        "triangles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bones": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "animations": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "fileBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "kind": { "const": "skinned-animated" } },
+            "required": ["kind"]
+          },
+          "then": {
+            "required": ["file", "clip"],
+            "properties": {
+              "file": { "type": "string" },
+              "clip": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "kind": { "const": "procedural" } },
+            "required": ["kind"]
+          },
+          "then": {
+            "properties": { "file": { "type": "null" }, "clip": { "type": "null" } }
+          }
+        }
+      ]
+    }
+  }
+}
