@@ -34,25 +34,29 @@ are spec types for the playground; they depend on loader changes that do not exi
   bake the offset before export.
 - **Scale.** Record the uniform runtime scale in the manifest. Author at real size
   (scale 1.0) when possible. The bundled models are legacy exceptions: fox `0.027`,
-  wolf `2.45`.
+  wolf `2.45`, cat `3.9`.
 - **Triangle budget.** Under ~30,000 triangles and under ~1 MB per component, counting
-  every primitive. The bundled wolf is over both (91,359 triangles, 4.03 MB); it is a
-  known exception and should not be used as a template.
+  every primitive. The bundled wolf is over both (91,359 triangles, 4.03 MB); the cat is
+  over the triangle budget (43,310) but under the size budget (0.92 MB). Both are known
+  exceptions and should not be used as a template.
 - **Skin.** One skin, one skeleton. Multiple skinned primitives sharing that skin are
   fine (the wolf has 7 primitives and 1 skin).
 - **Bones.** Keep under ~64. The shader builds `uniform mat4 uBones[N]`; past ~64 the
   uniform array may exceed what some GL implementations guarantee. Current models: fox
-  24, wolf 31.
+  24, wolf 31, cat 107 (over the guidance; see
+  [`docs/models/sphynx-cat-prep.md`](models/sphynx-cat-prep.md)).
 - **Weights.** `JOINTS_0` and `WEIGHTS_0` as VEC4. The shader uses all four joints.
 - **Clip.** One clip named `Walk` that loops cleanly: first and last pose match, feet do
   not slide. The loader reads the clip name from the manifest `clip` field and looks for
   that exact name; it does not guess. Extra clips are allowed.
-- **Eyes.** Optional. If the model has separate eye geometry or eye bones, list the
+- **Eyes.** Optional. If the model has `eye.L`/`eye.R` bones, the loader places the
+  glints and the occluder cut-outs at their bind-pose positions. Otherwise it falls back
+  to `calibration.eyeOffsets`, two `[x, y, z]` head-local positions, and omits the
+  glints when neither is available. If the model has separate eye geometry, list the
   material names in the manifest `eyes.materials` hint; the loader hides those meshes.
-  Glints are placed at `calibration.eyeOffsets`, two `[x, y, z]` positions in model
-  space, and are omitted when the offsets are absent. The wolf has an `Eye_Amber`
-  material (hidden at runtime); the fox has no separate eye mesh but does have glint
-  offsets.
+  The wolf has an `Eye_Amber` material (hidden at runtime); the fox has no separate eye
+  mesh but does have glint offsets. The cat has `eye.L`/`eye.R` bones plus hidden
+  `Eye_Sclera_Iris_GLB` and `Eye_Cornea_GLB` meshes.
 - **Textures.** Embedded and small. The point shader reads only the base colour texture
   and `COLOR_0` vertex markings. Normal maps and other maps are dead weight here.
 - **Names.** Keep node, mesh and material names stable and unique. The loader keys
@@ -127,9 +131,11 @@ model means adding a manifest entry rather than editing the loader:
 - `calibration.tailZ`, `flankZ`, `flankHeight`, `flankWidth` — spark trail emitter
   regions.
 - `calibration.pointParts` — optional per-material point fractions; omit for all points.
-- `calibration.eyeOffsets` — optional two eye positions in model space for glints.
+- `calibration.eyeOffsets` — optional two head-local eye positions for glints, used
+  when the model has no `eye.L`/`eye.R` bones.
 - `selectors` — optional alternate ids for URLs and the model picker. `gray-wolf` uses
-  `wolf`, which keeps the existing `?model=wolf` link and `fox`/`wolf` picker values.
+  `wolf`, which keeps the existing `?model=wolf` link. The picker values are `cat`,
+  `fox` and `wolf`; the sphynx cat (`sphynx-cat`) is the default model and first entry.
 
 `pose()` sets `root.position.z = walkTime * strideLength * scale / duration`. Paw
 vertices are selected by `y < pawHeight` and by the sign of X/Z. When a paw's phase

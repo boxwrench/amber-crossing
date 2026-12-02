@@ -1,6 +1,42 @@
 {
   "components": [
     {
+      "id": "sphynx-cat",
+      "name": "Cat",
+      "file": "sphynx-cat.glb",
+      "kind": "skinned-animated",
+      "selectors": ["cat"],
+      "clip": "Cat_Walk",
+      "scale": 3.9,
+      "fitLength": 3.94,
+      "calibration": {
+        "pawHeight": 0.05,
+        "tailZ": -0.2,
+        "flankZ": 0.2,
+        "flankHeight": 0.22,
+        "flankWidth": 0.05,
+        "pointParts": {
+          "Sphinx_Cat_material": 0.99,
+          "Cat_Teeth": 0.003,
+          "Cat_Tongue_GLB": 0.004,
+          "Cat_Mouth_v6": 0.003
+        },
+        "eyeOffsets": [[-0.03656, 0.10017, 0.03276], [0.03733, 0.10017, 0.03276]]
+      },
+      "credit": "\"Sphynx Cat - Rigged & Animated (10 Anims)\" by Animal Animator",
+      "license": "CC-BY-4.0",
+      "sourceUrl": "https://sketchfab.com/3d-models/none-0b86bde7a8b64fd7a459035b339a790f",
+      "creditsFile": "sphynx-cat-credits.txt",
+      "eyes": {
+        "materials": ["Eye_Sclera_Iris_GLB", "Eye_Cornea_GLB"]
+      },
+      "triangles": 43310,
+      "bones": 107,
+      "animations": ["Cat_Idle", "Cat_Walk", "Cat_Trot", "Cat_Gallop_Run"],
+      "fileBytes": 968344,
+      "notes": "Re-compressed with meshopt + KHR mesh quantization; one 512 px base-colour texture and four of twelve clips kept. 107 bones is over the 64-bone guidance."
+    },
+    {
       "id": "fox",
       "name": "Fox",
       "file": "fox.glb",

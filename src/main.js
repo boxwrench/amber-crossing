@@ -91,11 +91,11 @@ async function start() {
   scene.add(floor.mesh, water.mesh, sparkTrail.points, fireflies.points, grass.points);
   const sharedState = readStateFromLocation(registry);
   const requestedKind = params.get('model') ?? sharedState?.model;
-  const initialKind = requestedKind === 'wolf' || requestedKind === 'fox' ? requestedKind : 'fox';
+  const initialKind = requestedKind === 'wolf' || requestedKind === 'fox' || requestedKind === 'cat' ? requestedKind : 'cat';
   if (sharedState && sharedState.model !== initialKind) {
     sharedState.model = initialKind;
   }
-  let animal = await loadAnimal(initialKind, dof, palette);
+  let animal = await loadAnimal(initialKind, dof, palette, renderer);
   const animals = new Map([[animal.kind, animal]]);
   scene.add(animal.root);
 
@@ -153,7 +153,7 @@ async function start() {
   let settings;
   const { playground } = bootPlayground({
     registry,
-    initial: sharedState,
+    initial: { ...(sharedState ?? {}), model: initialKind },
     onChange: (state) => {
       settings = toSceneSettings(state);
       let resized = false;
@@ -221,7 +221,7 @@ async function start() {
     modelSelect.disabled = true;
     status.textContent = `Loading ${label.toLowerCase()}…`;
     try {
-      const next = animals.get(requested) ?? await loadAnimal(requested, dof, palette);
+      const next = animals.get(requested) ?? await loadAnimal(requested, dof, palette, renderer);
       animals.set(requested, next);
       scene.remove(animal.root);
       animal = next;

@@ -1,7 +1,8 @@
 import { dofGlsl } from './dof.js';
+import { boneSkinningGlsl } from './bone-skinning.js';
 
-export const pointVertex = (boneCount) => /* glsl */ `
-  uniform mat4 uBones[${boneCount}];
+export const pointVertex = (skinning) => /* glsl */ `
+  ${skinning.glsl}
   uniform mat4 uBind;
   uniform mat4 uBindInverse;
   uniform sampler2D uFur;
@@ -26,10 +27,10 @@ export const pointVertex = (boneCount) => /* glsl */ `
 
   vec3 skin(vec3 corner, vec4 joints, vec4 weights) {
     vec4 p = uBind * vec4(corner, 1.0);
-    vec4 posed = (uBones[int(joints.x)] * p) * weights.x
-               + (uBones[int(joints.y)] * p) * weights.y
-               + (uBones[int(joints.z)] * p) * weights.z
-               + (uBones[int(joints.w)] * p) * weights.w;
+    vec4 posed = (boneMatrix(joints.x) * p) * weights.x
+               + (boneMatrix(joints.y) * p) * weights.y
+               + (boneMatrix(joints.z) * p) * weights.z
+               + (boneMatrix(joints.w) * p) * weights.w;
     return (uBindInverse * posed).xyz;
   }
 

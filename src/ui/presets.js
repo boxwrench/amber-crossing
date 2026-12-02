@@ -85,7 +85,7 @@ export function normalizeState(state, registry) {
   return {
     enabled,
     params,
-    model: typeof source.model === 'string' ? source.model : 'fox',
+    model: typeof source.model === 'string' ? source.model : 'cat',
     flags: Object.fromEntries(Object.entries(defaultFlags).map(([key, value]) => [
       key, typeof source.flags?.[key] === 'boolean' ? source.flags[key] : value,
     ])),

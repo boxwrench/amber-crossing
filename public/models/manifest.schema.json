@@ -61,6 +61,10 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "fitLength": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
         "calibration": { "$ref": "#/$defs/calibration" },
         "credit": {
           "type": "string"
@@ -142,9 +146,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "strideLength",
         "pawHeight",
-        "contactPhases",
         "tailZ",
         "flankZ",
         "flankHeight",

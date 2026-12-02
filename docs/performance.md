@@ -127,11 +127,12 @@ and `npm run preview`) and adds a `manualChunks` rule that puts `three` and
 `three/addons` into a single `assets/three-*.js` chunk. The app code stays in a
 small separate chunk.
 
-The gray wolf is fetched lazily. `loadAnimal('fox')` runs at startup; the wolf
-GLB is only requested from `loadAnimal('wolf')` when the model selector changes.
-The production build confirms this: `gray-wolf.glb` appears only as a string in
-the app chunk, there is no `<link rel="modulepreload">` for it, and the only
-preloaded chunk is `three`. The GLB files themselves are copied to
+Only the selected model is fetched lazily. `loadAnimal('cat')` runs at startup (with
+the loading status visible), and an unknown or missing `?model=` falls back to the
+cat. The fox and wolf GLBs are requested from `loadAnimal(...)` only when the model
+selector changes. The production build confirms this: the `.glb` names appear only
+as strings in the app chunk, there is no `<link rel="modulepreload">` for them, and
+the only preloaded chunk is `three`. The GLB files themselves are copied to
 `dist/models/` as static assets.
 
 ## Frame budget
@@ -157,8 +158,8 @@ Measured:
 
 - `npm run build` passes after each change, and the production bundle splits
   three.js into its own chunk.
-- The wolf GLB is not fetched at startup (build inspection only, not a network
-  capture).
+- Only the selected model's GLB is fetched: the cat at startup, the fox or wolf only
+  after a selector change (build inspection only, not a network capture).
 - Headless Chrome (SwiftShader software GL) smoke tests, driven over the DevTools
   protocol:
   - The scene renders and the stats strip shows live values.

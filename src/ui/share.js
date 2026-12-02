@@ -50,7 +50,7 @@ export function diffState(state, registry) {
   }
   if (Object.keys(params).length > 0) diff.p = params;
 
-  if (state.model && state.model !== 'fox') diff.m = state.model;
+  if (state.model && state.model !== 'cat') diff.m = state.model;
   if (state.preset && !['default', 'custom'].includes(state.preset)) diff.pr = state.preset;
   const flags = {};
   for (const [key, defaultValue] of Object.entries(defaultFlags)) {
