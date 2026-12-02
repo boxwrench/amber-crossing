@@ -132,7 +132,10 @@ when the license is CC0. A model you may only *use* is not a component in this r
 3. **Credit.** Copy [`docs/models/credits-template.txt`](models/credits-template.txt) to
    `public/models/<id>-credits.txt` and fill in every field. Include the source URL, the
    license and the date you checked it.
-4. **Manifest.** Add an entry to [`public/models/manifest.json`](../public/models/manifest.json).
+4. **Manifest.** Add an entry to [`public/models/manifest.json`](../public/models/manifest.json)
+   with its `calibration` block: `strideLength`, `pawHeight`, four `contactPhases`, and the
+   spark emitter `tailZ`/`flankZ`/`flankHeight`/`flankWidth`. `pointParts` and `eyeOffsets`
+   are optional. Add `selectors` when the picker/URL id differs from the manifest `id`.
    Fill in only values you verified from the file or the source page; leave the rest null.
 5. **Test.** Run `npm run dev`, pick the new model, and check the walk cycle, footfall
    effects, spark trail, ghost light and "Show source mesh". Watch the console for

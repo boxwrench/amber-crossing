@@ -45,14 +45,18 @@ are spec types for the playground; they depend on loader changes that do not exi
   24, wolf 31.
 - **Weights.** `JOINTS_0` and `WEIGHTS_0` as VEC4. The shader uses all four joints.
 - **Clip.** One clip named `Walk` that loops cleanly: first and last pose match, feet do
-  not slide. The current loader looks for the exact name `Walk`. Extra clips are allowed.
+  not slide. The loader reads the clip name from the manifest `clip` field and looks for
+  that exact name; it does not guess. Extra clips are allowed.
 - **Eyes.** Optional. If the model has separate eye geometry or eye bones, list the
-  names in the manifest `eyes` hint. The wolf has an `Eye_Amber` material (currently
-  hidden at runtime); the fox has no separate eye mesh.
+  material names in the manifest `eyes.materials` hint; the loader hides those meshes.
+  Glints are placed at `calibration.eyeOffsets`, two `[x, y, z]` positions in model
+  space, and are omitted when the offsets are absent. The wolf has an `Eye_Amber`
+  material (hidden at runtime); the fox has no separate eye mesh but does have glint
+  offsets.
 - **Textures.** Embedded and small. The point shader reads only the base colour texture
   and `COLOR_0` vertex markings. Normal maps and other maps are dead weight here.
 - **Names.** Keep node, mesh and material names stable and unique. The loader keys
-  `hiddenMaterials` and `pointParts` off material names.
+  `eyes.materials` and `calibration.pointParts` off material names.
 
 ## Which effects need which type
 
@@ -83,7 +87,9 @@ head-look) are the reason a component is `skinned-animated`.
 
 The playground runs these checks when a manifest entry is selected. A failed check shows
 the message and disables only the effects that need the missing feature; it does not block
-loading the model outright.
+loading the model outright. The current loader is stricter: an unreadable manifest, an
+invalid entry, an unreadable GLB or a missing named clip throws and prevents the switch,
+while an `eyes` hint that names no material is a warning.
 
 | Check | Message on failure |
 | --- | --- |
@@ -102,22 +108,39 @@ loading the model outright.
 | Y up, facing +Z | `Model is not Y-up and facing +Z; rotate it before export.` |
 | Origin at ground contact | `Origin is not at ground contact; move the model so y=0 is the lowest point.` |
 
-## Gait metadata today
+## Gait metadata
 
-`src/scene/animal.js` hardcodes gait per model:
+`src/scene/animal.js` reads the walk clip name, scale and per-model calibration from
+[`public/models/manifest.json`](../public/models/manifest.json), so adding a supported
+model means adding a manifest entry rather than editing the loader:
 
-- `strideLength` — forward distance travelled in one walk cycle, in local units.
-- `pawHeight` — vertices below this Y are paw vertices.
-- `contactPhases` — four phases (one per paw quadrant) that trigger a footfall stamp.
-- `tailZ`, `flankZ`, `flankHeight`, `flankWidth` — spark trail emitter regions.
-- `pointParts` and `hiddenMaterials` — optional per-material point fractions and hidden
-  materials (the wolf's `Eye_Amber`).
+- `file` — GLB file name under `public/models/`.
+- `scale` — uniform runtime scale; must be positive.
+- `clip` — animation clip to loop (normally `Walk`).
+- `eyes.materials` — material names whose skinned meshes are hidden (the wolf's
+  `Eye_Amber`).
+- `calibration.strideLength` — forward distance travelled in one walk cycle, in local
+  units.
+- `calibration.pawHeight` — vertices below this Y are paw vertices.
+- `calibration.contactPhases` — four phases (one per paw quadrant) that trigger a
+  footfall stamp.
+- `calibration.tailZ`, `flankZ`, `flankHeight`, `flankWidth` — spark trail emitter
+  regions.
+- `calibration.pointParts` — optional per-material point fractions; omit for all points.
+- `calibration.eyeOffsets` — optional two eye positions in model space for glints.
+- `selectors` — optional alternate ids for URLs and the model picker. `gray-wolf` uses
+  `wolf`, which keeps the existing `?model=wolf` link and `fox`/`wolf` picker values.
 
-The loader finds the clip named `Walk`, then `pose()` sets
-`root.position.z = walkTime * strideLength * scale / duration`. Paw vertices are selected
-by `y < pawHeight` and by the sign of X/Z. When a paw's phase crosses a cycle boundary,
-the floor receives a stamp at the paw's average world position. Stride and phases are
-hand-tuned for the two bundled models.
+`pose()` sets `root.position.z = walkTime * strideLength * scale / duration`. Paw
+vertices are selected by `y < pawHeight` and by the sign of X/Z. When a paw's phase
+crosses a cycle boundary, the floor receives a stamp at the paw's average world
+position. Stride and phases are hand-tuned per model.
+
+The loader fails with a message when a selector is unknown or ambiguous, the manifest is
+unreadable, a required field is missing or invalid, the GLB cannot be read, or the named
+clip is absent. It does not discover gaits automatically, and it loads only
+`skinned-animated` entries; `static`, `procedural` and `morph-target-animated` remain
+unsupported. `listModels()` and `resolveModel()` are exported for a future model picker.
 
 ## Proposal: detect stride and touchdown from the clip
 

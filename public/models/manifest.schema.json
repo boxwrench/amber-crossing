@@ -46,6 +46,14 @@
             "morph-target-animated"
           ]
         },
+        "selectors": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "uniqueItems": true
+        },
         "clip": {
           "type": ["string", "null"]
         },
@@ -53,6 +61,7 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "calibration": { "$ref": "#/$defs/calibration" },
         "credit": {
           "type": "string"
         },
@@ -111,7 +120,7 @@
             "required": ["kind"]
           },
           "then": {
-            "required": ["file", "clip"],
+            "required": ["file", "clip", "calibration"],
             "properties": {
               "file": { "type": "string" },
               "clip": { "type": "string", "minLength": 1 }
@@ -128,6 +137,62 @@
           }
         }
       ]
+    },
+    "calibration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "strideLength",
+        "pawHeight",
+        "contactPhases",
+        "tailZ",
+        "flankZ",
+        "flankHeight",
+        "flankWidth"
+      ],
+      "properties": {
+        "strideLength": { "type": "number" },
+        "pawHeight": { "type": "number" },
+        "contactPhases": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "tailZ": { "type": "number" },
+        "flankZ": { "type": "number" },
+        "flankHeight": { "type": "number" },
+        "flankWidth": { "type": "number" },
+        "pointParts": {
+          "type": ["object", "null"],
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "eyeOffsets": {
+          "oneOf": [
+            { "type": "array", "maxItems": 0 },
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": { "type": "number" }
+              }
+            }
+          ]
+        }
+      }
     }
   }
 }

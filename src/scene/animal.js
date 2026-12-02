@@ -5,38 +5,149 @@ import { makeOccluderMaterial } from './occluder.js';
 import { dofGlsl } from './dof.js';
 
 const MAX_POINTS = 72000;
-const FOX_SCALE = 0.027;
-const models = {
-  fox: {
-    file: 'fox.glb',
-    scale: FOX_SCALE,
-    strideLength: 80,
-    pawHeight: 3.5,
-    contactPhases: [0.06, 0.81, 0.63, 0.10],
-    tailZ: -58,
-    flankZ: -5,
-    flankHeight: 23,
-    flankWidth: 6,
-    eyeOffsets: [[16, 10, 6], [16, 10, -6]],
-  },
-  wolf: {
-    file: 'gray-wolf.glb',
-    scale: 2.45,
-    strideLength: 0.525,
-    pawHeight: 0.022,
-    contactPhases: [0.52, 0.02, 0.75, 0.25],
-    tailZ: -0.66,
-    flankZ: -0.16,
-    flankHeight: 0.31,
-    flankWidth: 0.09,
-    hiddenMaterials: ['Eye_Amber'],
-    pointParts: {
-      Fur: 0.996,
-      Nose: 0.004,
-    },
-    eyeOffsets: [[0.0386, 0.0070, 0.1364], [-0.0386, 0.0070, 0.1364]],
-  },
-};
+const PATTERN_BASELINE_SCALE = 0.027;
+const MANIFEST_URL = `${import.meta.env.BASE_URL}models/manifest.json`;
+
+let manifestRequest = null;
+
+export function getModelManifest() {
+  manifestRequest ??= fetch(MANIFEST_URL)
+    .then(async (response) => {
+      if (!response.ok) {
+        throw new Error(`Could not load the model manifest (HTTP ${response.status}).`);
+      }
+      try {
+        return await response.json();
+      } catch {
+        throw new Error('Could not read the model manifest: it is not valid JSON.');
+      }
+    })
+    .then((manifest) => {
+      if (!manifest || !Array.isArray(manifest.components)) {
+        throw new Error('The model manifest has no components list.');
+      }
+      return manifest;
+    })
+    .catch((error) => {
+      manifestRequest = null;
+      throw error;
+    });
+  return manifestRequest;
+}
+
+export async function listModels() {
+  const manifest = await getModelManifest();
+  return manifest.components
+    .filter((entry) => entry.kind === 'skinned-animated')
+    .map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      selectors: [...new Set([...(entry.selectors ?? []), entry.id])],
+      clip: entry.clip,
+      animations: entry.animations ?? [],
+    }));
+}
+
+function isFiniteNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function normalizeModel(entry) {
+  if (entry.kind !== 'skinned-animated') {
+    throw new Error(`Model "${entry.id}" has kind "${entry.kind}"; the loader supports skinned-animated models only.`);
+  }
+  if (typeof entry.file !== 'string' || !entry.file) {
+    throw new Error(`Model "${entry.id}" has no GLB file name.`);
+  }
+  if (!isFiniteNumber(entry.scale) || entry.scale <= 0) {
+    throw new Error(`Model "${entry.id}" has an invalid scale; expected a positive number.`);
+  }
+  if (typeof entry.clip !== 'string' || !entry.clip) {
+    throw new Error(`Model "${entry.id}" has no walk clip name.`);
+  }
+
+  const calibration = entry.calibration;
+  if (!calibration || typeof calibration !== 'object') {
+    throw new Error(`Model "${entry.id}" is missing its gait calibration.`);
+  }
+  const gaitFields = ['strideLength', 'pawHeight', 'tailZ', 'flankZ', 'flankHeight', 'flankWidth'];
+  if (gaitFields.some((field) => !isFiniteNumber(calibration[field]))) {
+    throw new Error(`Model "${entry.id}" has incomplete gait calibration.`);
+  }
+  if (
+    !Array.isArray(calibration.contactPhases)
+    || calibration.contactPhases.length !== 4
+    || calibration.contactPhases.some((phase) => !isFiniteNumber(phase))
+  ) {
+    throw new Error(`Model "${entry.id}" needs four numeric contact phases (one per paw).`);
+  }
+
+  const pointParts = calibration.pointParts ?? null;
+  if (
+    pointParts !== null
+    && (
+      typeof pointParts !== 'object'
+      || Array.isArray(pointParts)
+      || Object.keys(pointParts).length === 0
+      || Object.values(pointParts).some((fraction) => !isFiniteNumber(fraction) || fraction < 0)
+    )
+  ) {
+    throw new Error(`Model "${entry.id}" has invalid pointParts fractions.`);
+  }
+
+  const eyeOffsets = calibration.eyeOffsets ?? [];
+  if (
+    !Array.isArray(eyeOffsets)
+    || (eyeOffsets.length !== 0 && (
+      eyeOffsets.length !== 2
+      || eyeOffsets.some((offset) => (
+        !Array.isArray(offset)
+        || offset.length !== 3
+        || offset.some((value) => !isFiniteNumber(value))
+      ))
+    ))
+  ) {
+    throw new Error(`Model "${entry.id}" has invalid eyeOffsets; expected two [x, y, z] offsets.`);
+  }
+
+  const hiddenMaterials = entry.eyes?.materials ?? [];
+  if (!Array.isArray(hiddenMaterials) || hiddenMaterials.some((name) => typeof name !== 'string' || !name)) {
+    throw new Error(`Model "${entry.id}" has invalid eyes.materials hints.`);
+  }
+
+  return {
+    id: entry.id,
+    file: entry.file,
+    scale: entry.scale,
+    clip: entry.clip,
+    strideLength: calibration.strideLength,
+    pawHeight: calibration.pawHeight,
+    contactPhases: calibration.contactPhases,
+    tailZ: calibration.tailZ,
+    flankZ: calibration.flankZ,
+    flankHeight: calibration.flankHeight,
+    flankWidth: calibration.flankWidth,
+    pointParts,
+    hiddenMaterials,
+    eyeOffsets,
+  };
+}
+
+export async function resolveModel(selector) {
+  const manifest = await getModelManifest();
+  const matches = manifest.components.filter((entry) =>
+    entry.id === selector || (entry.selectors ?? []).includes(selector));
+  if (matches.length === 0) {
+    const known = manifest.components.map((entry) => entry.id).join(', ');
+    throw new Error(`Unknown model "${selector}". Available models: ${known}.`);
+  }
+  if (matches.length > 1) {
+    const ids = matches.map((entry) => entry.id).join(', ');
+    throw new Error(`Model selector "${selector}" is ambiguous: it matches ${ids}.`);
+  }
+  return normalizeModel(matches[0]);
+}
+
 const pawQuadrants = [
   { side: -1, end: -1 },
   { side:  1, end: -1 },
@@ -151,20 +262,39 @@ function makePointGeometry(geometry, pointCount) {
 }
 
 export async function loadAnimal(kind, dof, palette) {
-  const model = models[kind];
-  const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${model.file}`);
+  const model = await resolveModel(kind);
+  let gltf;
+  try {
+    gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${model.file}`);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`Could not load ${model.file}: ${detail}`);
+  }
+  const walk = THREE.AnimationClip.findByName(gltf.animations, model.clip);
+  if (!walk) {
+    throw new Error(`Model "${model.id}" has no "${model.clip}" animation clip.`);
+  }
   const root = gltf.scene;
   const meshes = [];
+  const materialNames = new Set();
   root.traverse((object) => {
     if (!object.isSkinnedMesh) return;
-    if (model.hiddenMaterials?.includes(object.material.name)) {
+    materialNames.add(object.material.name);
+    if (model.hiddenMaterials.includes(object.material.name)) {
       object.visible = false;
       return;
     }
     meshes.push(object);
   });
+  for (const name of model.hiddenMaterials) {
+    if (!materialNames.has(name)) {
+      console.warn(`Model "${model.id}": eyes material "${name}" was not found; nothing hidden.`);
+    }
+  }
   const [body] = meshes;
-  const walk = THREE.AnimationClip.findByName(gltf.animations, 'Walk');
+  if (!body) {
+    throw new Error(`Model "${model.id}" has no visible skinned mesh.`);
+  }
   root.scale.setScalar(model.scale);
 
   const bones = body.skeleton;
@@ -179,7 +309,7 @@ export async function loadAnimal(kind, dof, palette) {
     uPulse: { value: 1 },
     uEnergy: { value: 1 },
     uColor: { value: new THREE.Color() },
-    uPatternScale: { value: model.scale / FOX_SCALE },
+    uPatternScale: { value: model.scale / PATTERN_BASELINE_SCALE },
   };
   const ghostStrength = { value: 0 };
   const vertexShader = pointVertex(bones.bones.length);
