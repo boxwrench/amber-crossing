@@ -1,3 +1,5 @@
+import { dofGlsl } from './dof.js';
+
 export const pointVertex = (boneCount) => /* glsl */ `
   uniform mat4 uBones[${boneCount}];
   uniform mat4 uBind;
@@ -8,6 +10,7 @@ export const pointVertex = (boneCount) => /* glsl */ `
   uniform float uPixelRatio;
   uniform float uPulse;
   uniform float uPatternScale;
+  ${dofGlsl}
 
   attribute vec3 aCornerA, aCornerB, aCornerC;
   attribute vec4 aJointsA, aJointsB, aJointsC;
@@ -16,6 +19,7 @@ export const pointVertex = (boneCount) => /* glsl */ `
 
   varying float vEnergy;
   varying float vSeed;
+  varying float vBlur;
   #ifdef GHOST_LAYER
     varying float vWave;
   #endif
@@ -56,9 +60,13 @@ export const pointVertex = (boneCount) => /* glsl */ `
     vSeed = aUvSeed.z;
     vEnergy = (0.22 + rim * 0.55 + marking * 0.72 + pow(wave, 5.0) * uPulse * 0.55) * shimmer;
 
-    float perspective = 5.8 / max(1.25, -view.z);
+    float perspective = uProj * 2.06 / max(1.25, -view.z);
     float size = mix(0.65, 1.3, vSeed * vSeed) + step(0.988, vSeed) * 0.5;
-    gl_PointSize = clamp(uSize * uPixelRatio * size * perspective, 1.0, 14.0);
+    float basePixels = clamp(uSize * uPixelRatio * size * perspective, 1.0, 14.0);
+    float blur;
+    gl_PointSize = clamp(dofSize(basePixels, -view.z, blur), 1.0, 28.0);
+    vBlur = blur;
+    vEnergy *= basePixels * basePixels / max(gl_PointSize * gl_PointSize, 1.0);
   }
 `;
 
@@ -67,6 +75,7 @@ export const pointFragment = /* glsl */ `
   uniform float uEnergy;
   varying float vEnergy;
   varying float vSeed;
+  varying float vBlur;
   #ifdef GHOST_LAYER
     uniform float uGhostLight;
     varying float vWave;
@@ -74,7 +83,9 @@ export const pointFragment = /* glsl */ `
 
   void main() {
     float r = length(gl_PointCoord * 2.0 - 1.0);
-    float coverage = 1.0 - smoothstep(0.24, 0.97, r);
+    float core = 1.0 - smoothstep(0.24, 0.97, r);
+    float disc = 1.0 - smoothstep(0.35, 1.0, r);
+    float coverage = mix(core, disc, vBlur);
     #ifdef GHOST_LAYER
       float glow = clamp(vEnergy, 0.0, 1.0) * (0.35 + 0.65 * vWave * vWave);
       gl_FragColor = vec4(uColor * uEnergy * glow, coverage * uGhostLight * 0.72);

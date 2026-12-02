@@ -2,6 +2,7 @@ const sliders = [
   { key: 'density', label: 'Point count', min: 4000, max: 72000, step: 1000, value: 48000,
     format: (value) => value.toLocaleString() },
   { key: 'size', label: 'Point size', min: 0.5, max: 3.5, step: 0.05, value: 1.55 },
+  { key: 'aperture', label: 'Aperture', min: 0, max: 8, step: 0.1, value: 2.5 },
   { key: 'energy', label: 'Brightness', min: 0.2, max: 3, step: 0.05, value: 1.35 },
   { key: 'bloom', label: 'Bloom', min: 0, max: 2.5, step: 0.05, value: 0.95 },
   { key: 'grade', label: 'Grade', min: 0, max: 1, step: 0.05, value: 0.5 },

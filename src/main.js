@@ -9,6 +9,7 @@ import { makeControls } from './ui/controls.js';
 import { makeFloor } from './scene/floor.js';
 import { loadAnimal } from './scene/animal.js';
 import { makeSparkTrail } from './scene/spark-trail.js';
+import { makeDofUniforms } from './scene/dof.js';
 import { GradeShader } from './scene/grade.js';
 import './ui/style.css';
 
@@ -65,10 +66,11 @@ async function start() {
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
 
-  const floor = makeFloor();
-  const sparkTrail = makeSparkTrail();
+  const dof = makeDofUniforms();
+  const floor = makeFloor(dof);
+  const sparkTrail = makeSparkTrail(dof);
   scene.add(floor.mesh, sparkTrail.points);
-  let animal = await loadAnimal('fox');
+  let animal = await loadAnimal('fox', dof);
   const animals = new Map([[animal.kind, animal]]);
   scene.add(animal.root);
 
@@ -107,6 +109,7 @@ async function start() {
     pixelRatio = Math.min(window.devicePixelRatio, 1.65);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    dof.uProj.value = camera.projectionMatrix.elements[5];
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
     composer.setPixelRatio(pixelRatio);
@@ -139,7 +142,7 @@ async function start() {
     modelSelect.disabled = true;
     status.textContent = `Loading ${label.toLowerCase()}…`;
     try {
-      const next = animals.get(requested) ?? await loadAnimal(requested);
+      const next = animals.get(requested) ?? await loadAnimal(requested, dof);
       animals.set(requested, next);
       scene.remove(animal.root);
       animal = next;
@@ -165,6 +168,7 @@ async function start() {
   for (const control of [play, restart, reset, modelSelect]) control.disabled = false;
   setPaused(paused);
 
+  const headPosition = new THREE.Vector3();
   let previous;
   renderer.setAnimationLoop((now) => {
     const delta = previous === undefined ? 0 : Math.min((now - previous) / 1000, 0.05);
@@ -179,6 +183,8 @@ async function start() {
     orbit.target.z += z - lastZ;
     lastZ = z;
     orbit.update();
+    animal.getHeadPosition(headPosition);
+    dof.uFocus.value = camera.position.distanceTo(headPosition) * 0.92;
     floor.update(animal.root.position, time);
     sparkTrail.update(time, z, animal.sampleSparkOrigin);
     grade.uniforms.uTime.value = time;

@@ -13,7 +13,7 @@ panel working. Check the result in a screenshot at a fixed camera before moving 
 - [x] **2. Occluder mesh.** Draw the skinned mesh black with `depthWrite`, pushed in along
       normals (~0.15% of body height), plus a Fresnel rim. Far-side points should stop
       showing through. "Show source mesh" still overrides it.
-- [ ] **3. Per-point depth of field.** Uniforms `uFocus`, `uAperture`, `uProj`. Compute the
+- [x] **3. Per-point depth of field.** Uniforms `uFocus`, `uAperture`, `uProj`. Compute the
       circle of confusion in the vertex shader, widen the sprite, scale intensity by `px²/s²`,
       pass `vBlur` so the fragment blends from hot core to flat disc. Set focus each frame to
       camera-to-head distance. Add an "Aperture" slider (0 = off). Reuse the helper in the

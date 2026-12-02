@@ -114,7 +114,7 @@ function makePointGeometry(geometry, pointCount) {
   return geometryOut;
 }
 
-export async function loadAnimal(kind) {
+export async function loadAnimal(kind, dof) {
   const model = models[kind];
   const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${model.file}`);
   const root = gltf.scene;
@@ -134,6 +134,7 @@ export async function loadAnimal(kind) {
   const bones = body.skeleton;
   bones.computeBoneTexture();
   const uniforms = {
+    ...dof,
     uBones: { value: bones.boneMatrices.subarray(0, bones.bones.length * 16) },
     uTime: { value: 0 },
     uSize: { value: 1 },
@@ -224,6 +225,7 @@ export async function loadAnimal(kind) {
 
   const mixer = new THREE.AnimationMixer(root);
   mixer.clipAction(walk).play();
+  const headBone = bones.bones.find((bone) => /head/i.test(bone.name));
   const vertex = new THREE.Vector3();
   const contact = new THREE.Vector3();
   let lastWalkTime = 0;
@@ -259,6 +261,7 @@ export async function loadAnimal(kind) {
     uniforms.uPixelRatio.value = pixelRatio;
     uniforms.uEnergy.value = settings.energy;
     uniforms.uPulse.value = settings.pulse;
+    uniforms.uAperture.value = settings.aperture;
     uniforms.uColor.value.copy(tint);
     ghostStrength.value = settings.ghostLight;
     for (const { mesh, sourceMaterial, occluder, geometry, points, ghostPoints, fraction } of parts) {
@@ -285,6 +288,9 @@ export async function loadAnimal(kind) {
     update,
     apply,
     sampleSparkOrigin,
+    getHeadPosition(target) {
+      return headBone ? headBone.getWorldPosition(target) : body.getWorldPosition(target);
+    },
     reset(walkTime = 0) { lastWalkTime = walkTime; },
   };
 }

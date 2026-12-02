@@ -1,15 +1,19 @@
 import * as THREE from 'three';
+import { dofGlsl } from './dof.js';
 
 const STEP_SLOTS = 16;
 const STEP_LIFETIME = 2.5;
 
 const vertexShader = /* glsl */ `
   varying vec3 vWorld;
+  varying float vViewZ;
 
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
     vWorld = world.xyz;
-    gl_Position = projectionMatrix * viewMatrix * world;
+    vec4 view = viewMatrix * world;
+    vViewZ = -view.z;
+    gl_Position = projectionMatrix * view;
   }
 `;
 
@@ -19,7 +23,9 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uSubject;
   uniform float uTime;
   uniform float uFootfalls;
+  ${dofGlsl}
   varying vec3 vWorld;
+  varying float vViewZ;
 
   vec2 hash2(vec2 p) {
     return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
@@ -67,6 +73,8 @@ const fragmentShader = /* glsl */ `
     float edge = smoothstep(0.022, 0.135, rock.x);
     float exposure = exp(-0.34 * length((world - uSubject.xz) * vec2(1.0, 0.65)));
     float texture = mix(0.46, 1.48, rock.z) * edge * (1.0 - 0.24 * rock.y);
+    float blur = clamp(cocPixels(vViewZ) / 6.0, 0.0, 1.0);
+    texture = mix(texture, 0.85, blur * 0.7);
     vec3 color = vec3(0.0043, 0.0095, 0.0145) + vec3(0.010, 0.019, 0.026) * exposure * texture;
     float light = 0.0;
 
@@ -92,9 +100,10 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-export function makeFloor() {
+export function makeFloor(dof) {
   const steps = Array.from({ length: STEP_SLOTS }, () => new THREE.Vector4());
   const uniforms = {
+    ...dof,
     uSteps: { value: steps },
     uTint: { value: new THREE.Color() },
     uSubject: { value: new THREE.Vector3() },

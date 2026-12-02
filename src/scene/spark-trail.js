@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { dofGlsl } from './dof.js';
 
 const EMIT_INTERVAL = 1 / 95;
 const MAX_LIFETIME = 0.95;
@@ -8,9 +9,12 @@ const vertexShader = /* glsl */ `
   uniform float uTime;
   uniform float uPixelRatio;
   uniform float uDensity;
+  ${dofGlsl}
   attribute vec4 aSpark;
   varying float vLight;
   varying float vSeed;
+  varying float vBlur;
+  varying float vGain;
 
   void main() {
     float elapsed = uTime - aSpark.x;
@@ -27,7 +31,11 @@ const vertexShader = /* glsl */ `
     vec3 center = position + drift * elapsed;
     vec4 view = modelViewMatrix * vec4(center, 1.0);
     gl_Position = projectionMatrix * view;
-    gl_PointSize = clamp(uPixelRatio * mix(3.0, 5.0, vSeed) * 6.5 / max(1.0, -view.z), 1.0, 10.0);
+    float basePixels = clamp(uPixelRatio * mix(3.0, 5.0, vSeed) * 6.5 / max(1.0, -view.z), 1.0, 10.0);
+    float blur;
+    gl_PointSize = clamp(dofSize(basePixels, -view.z, blur), 1.0, 24.0);
+    vBlur = blur;
+    vGain = basePixels * basePixels / max(gl_PointSize * gl_PointSize, 1.0);
   }
 `;
 
@@ -35,16 +43,20 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uTint;
   varying float vLight;
   varying float vSeed;
+  varying float vBlur;
+  varying float vGain;
 
   void main() {
     float distanceToCore = length(gl_PointCoord * 2.0 - 1.0);
     float core = 1.0 - smoothstep(0.12, 0.72, distanceToCore);
+    float disc = 1.0 - smoothstep(0.3, 1.0, distanceToCore);
+    float coverage = mix(core, disc, vBlur);
     vec3 color = mix(uTint, vec3(1.0, 0.92, 0.76), 0.22 + 0.39 * vSeed);
-    gl_FragColor = vec4(color * (1.1 + 1.55 * vSeed), core * vLight * 0.75);
+    gl_FragColor = vec4(color * (1.1 + 1.55 * vSeed), coverage * vLight * vGain * 0.75);
   }
 `;
 
-export function makeSparkTrail() {
+export function makeSparkTrail(dof) {
   const origins = new THREE.BufferAttribute(new Float32Array(SPARK_COUNT * 3), 3);
   const sparks = new THREE.BufferAttribute(new Float32Array(SPARK_COUNT * 4), 4);
   origins.setUsage(THREE.DynamicDrawUsage);
@@ -54,6 +66,7 @@ export function makeSparkTrail() {
   geometry.setAttribute('aSpark', sparks);
 
   const uniforms = {
+    ...dof,
     uTime: { value: 0 },
     uDensity: { value: 0 },
     uPixelRatio: { value: 1 },
