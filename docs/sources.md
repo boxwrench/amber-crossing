@@ -137,6 +137,9 @@ when the license is CC0. A model you may only *use* is not a component in this r
    spark emitter `tailZ`/`flankZ`/`flankHeight`/`flankWidth`. `pointParts` and `eyeOffsets`
    are optional. Add `selectors` when the picker/URL id differs from the manifest `id`.
    Fill in only values you verified from the file or the source page; leave the rest null.
+   Manifest order does not set the shipped model: the default is the fallback in
+   `src/main.js`, `normalizeState()` in `src/ui/presets.js` and the diff default in
+   `src/ui/share.js`, while the picker order lives in `index.html`.
 5. **Test.** Run `npm run dev`, pick the new model, and check the walk cycle, footfall
    effects, spark trail, ghost light and "Show source mesh". Watch the console for
    warnings.

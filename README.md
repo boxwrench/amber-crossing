@@ -1,6 +1,6 @@
 # Amber Crossing
 
-A real-time Three.js demo of a fox and a gray wolf made of light. Pick a model, orbit the scene, and tune the points, depth of field, grass, fireflies, mist, water and film grade while the animal walks. Every effect control comes from the live effect registry, and the whole state can be shared as a link.
+A real-time Three.js demo of a sphynx cat, a fox and a gray wolf made of light. Pick a model, orbit the scene, and tune the points, depth of field, grass, fireflies, mist, water and film grade while the animal walks. Every effect control comes from the live effect registry, and the whole state can be shared as a link.
 
 [**Open the interactive demo**](https://boxwrench.github.io/amber-crossing/)
 
@@ -25,7 +25,7 @@ The panel is generated from the effect registry in `src/effects/index.js`. Each 
 
 | Control | What it does |
 | --- | --- |
-| **Model** | Switch between the original low-poly fox and the more detailed gray wolf. |
+| **Model** | Switch between the sphynx cat (the default), the original low-poly fox and the more detailed gray wolf. Only the selected model's GLB is fetched, so the first load fetches the cat. |
 | **Point surface** | Point count, point size, brightness and pulse. Always on. |
 | **Palette** | The base hue shared by points, sparks, floor and grass. Always on. |
 | **Depth of field** | Aperture, focused on the head. Also drives the spark trail, ghost light, eye glints and fireflies through the shared helper. |
@@ -39,13 +39,13 @@ The panel is generated from the effect registry in `src/effects/index.js`. Each 
 | **Fixed head** | Hold the head in the walk pose instead of turning toward the camera. |
 | **Show source mesh** | Inspect the rigged model and walk cycle. |
 
-Presets apply a whole state at once: **Phosphor look** (the shipped defaults), **Minimal** (points only), **Low power** (only low-cost effects at reduced density; pins the quality tier to low), **Cinematic** and **Reset**. **Copy link** copies a URL whose hash restores the exact state on reload, and **Copy config (JSON)** copies the state as JSON. Unknown ids and malformed hashes are ignored safely.
+Presets apply a whole state at once: **Phosphor look** (the shipped defaults), **Minimal** (points only), **Low power** (only low-cost effects at reduced density; pins the quality tier to low), **Cinematic** and **Reset**. **Copy link** copies a URL whose hash restores the exact state on reload, including the model, and **Copy config (JSON)** copies the state as JSON. Unknown ids and malformed hashes are ignored safely.
 
 On screens under about 680 px the panel starts collapsed as a bottom sheet with an **Effects** tab, so it does not cover the animal. The **Quality** line in the panel shows the active adaptive tier and render scale; add `?stats=1` for the floating fps, millisecond and point-count readout.
 
 Drag to orbit and scroll or pinch to zoom. Use **Pause** to compare settings on the same frame, **Replay** to restart the walk, **Close** for a low shot at the head, or **Reset** to restore the camera.
 
-For reproducible screenshots, append `?yaw=&h=&d=&ty=&t=&pause=1&model=fox|wolf&quality=high` to the URL to set the camera azimuth, height, distance, target height, walk time, paused state, model and quality tier.
+For reproducible screenshots, append `?yaw=&h=&d=&ty=&t=&pause=1&model=cat|fox|wolf&quality=high` to the URL to set the camera azimuth, height, distance, target height, walk time, paused state, model and quality tier.
 
 ## Project layout
 
@@ -90,9 +90,10 @@ GitHub Actions builds and publishes `dist/` to GitHub Pages on pushes to `main`.
 
 The project code is MIT licensed. The bundled GLB files carry their original licenses. [MIT license](LICENSE)
 
+- **Cat** ("Sphynx Cat - Rigged & Animated (10 Anims)") by **Animal Animator**, under CC BY 4.0. [Upstream credits](https://sketchfab.com/3d-models/none-0b86bde7a8b64fd7a459035b339a790f) · [Bundled credits](public/models/sphynx-cat-credits.txt)
 - **Fox** from Khronos glTF Sample Assets. **PixelMannen** made the base model under CC0 1.0. **tomkranis** made the rig and animation, and **AsoboStudio** and **scurest** converted the model to glTF, under CC BY 4.0. [Upstream credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox) · [Bundled credits](public/models/fox-credits.txt)
 - **Gray Wolf** by **vinish.dev**, under CC BY 4.0. [Upstream credits](https://vinish.dev/free-3d-models/wolves-and-foxes#gray-wolf) · [Bundled credits](public/models/gray-wolf-credits.txt)
 
-Both GLB files are bundled unchanged. The application adds a point rendering and a moving root at runtime and hides the wolf’s eyeball meshes.
+The fox and wolf GLBs are bundled unchanged; the cat is re-compressed (meshopt + KHR mesh quantization, one 512 px texture, four clips). The application adds a point rendering and a moving root at runtime and hides each model’s separate eye meshes (`Eye_Amber` on the wolf, the cat’s sclera and cornea).
 
 Inspired by Mohamed’s browser experiment. [Phosphor](https://phosphor.zavrenn.workers.dev/)

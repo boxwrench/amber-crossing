@@ -126,7 +126,7 @@ test('unknown ids and wrong types are dropped on decode', () => {
   assert.equal(decoded.params.grade.grade, 0.9);
   assert.equal(decoded.params.grade.bogus, undefined);
   assert.equal(decoded.params.ghost, undefined);
-  assert.equal(decoded.model, 'fox');
+  assert.equal(decoded.model, 'cat');
   assert.equal(decoded.preset, 'custom');
   assert.equal(decoded.flags.showMesh, false);
 });
