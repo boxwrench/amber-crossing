@@ -18,7 +18,7 @@ const status = document.getElementById('status');
 const viewport = document.getElementById('viewport');
 
 async function start() {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   viewport.append(renderer.domElement);
   renderer.domElement.setAttribute('aria-label', 'Three-dimensional view of the walking animal');
@@ -52,7 +52,7 @@ async function start() {
   orbit.target.copy(initialTarget);
   orbit.enableDamping = true;
   orbit.enablePan = false;
-  orbit.minDistance = 2.7;
+  orbit.minDistance = 1.0;
   orbit.maxDistance = 13;
   orbit.maxPolarAngle = Math.PI * 0.495;
 
@@ -87,8 +87,10 @@ async function start() {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let paused = motion.matches || params.get('pause') === '1';
   const tint = new THREE.Color();
+  const headPosition = new THREE.Vector3();
   const play = document.getElementById('play');
   const restart = document.getElementById('restart');
+  const closeView = document.getElementById('close-view');
   const reset = document.getElementById('reset');
   const modelSelect = document.getElementById('model');
   modelSelect.value = initialKind;
@@ -172,10 +174,20 @@ async function start() {
     camera.position.z += lastZ;
     orbit.target.z += lastZ;
   });
-  for (const control of [play, restart, reset, modelSelect]) control.disabled = false;
+  closeView.addEventListener('click', () => {
+    animal.getHeadPosition(headPosition);
+    const azimuth = orbit.getAzimuthalAngle();
+    const distance = 2.6;
+    camera.position.set(
+      headPosition.x + Math.sin(azimuth) * distance,
+      headPosition.y + 0.12,
+      headPosition.z + Math.cos(azimuth) * distance,
+    );
+    orbit.target.copy(headPosition);
+  });
+  for (const control of [play, restart, closeView, reset, modelSelect]) control.disabled = false;
   setPaused(paused);
 
-  const headPosition = new THREE.Vector3();
   let previous;
   renderer.setAnimationLoop((now) => {
     const delta = previous === undefined ? 0 : Math.min((now - previous) / 1000, 0.05);

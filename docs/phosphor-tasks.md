@@ -23,7 +23,7 @@ panel working. Check the result in a screenshot at a fixed camera before moving 
       hidden wolf eyeballs (commit `af6b3cc`).
 - [x] **5. Palette.** Define `base`, `hot` and `accent`. Sparks cool from `hot` to `base`
       over their life, and about 7% of points pick the accent. Keep the Hue slider driving `base`.
-- [ ] **6. Camera.** Lower `minDistance` to about 1.0, add a "Close" preset (low camera,
+- [x] **6. Camera.** Lower `minDistance` to about 1.0, add a "Close" preset (low camera,
       target at head height), and try turning MSAA off now that DoF softens the dots.
 
 ## Phase 2: the world
