@@ -10,6 +10,7 @@ import { makeFloor } from './scene/floor.js';
 import { loadAnimal } from './scene/animal.js';
 import { makeSparkTrail } from './scene/spark-trail.js';
 import { makeDofUniforms } from './scene/dof.js';
+import { makePaletteUniforms } from './scene/palette.js';
 import { GradeShader } from './scene/grade.js';
 import './ui/style.css';
 
@@ -69,12 +70,13 @@ async function start() {
   composer.addPass(grade);
 
   const dof = makeDofUniforms();
+  const palette = makePaletteUniforms();
   const floor = makeFloor(dof);
-  const sparkTrail = makeSparkTrail(dof);
+  const sparkTrail = makeSparkTrail(dof, palette);
   scene.add(floor.mesh, sparkTrail.points);
   const requestedKind = params.get('model');
   const initialKind = requestedKind === 'wolf' || requestedKind === 'fox' ? requestedKind : 'fox';
-  let animal = await loadAnimal(initialKind, dof);
+  let animal = await loadAnimal(initialKind, dof, palette);
   const animals = new Map([[animal.kind, animal]]);
   scene.add(animal.root);
 
@@ -147,7 +149,7 @@ async function start() {
     modelSelect.disabled = true;
     status.textContent = `Loading ${label.toLowerCase()}…`;
     try {
-      const next = animals.get(requested) ?? await loadAnimal(requested, dof);
+      const next = animals.get(requested) ?? await loadAnimal(requested, dof, palette);
       animals.set(requested, next);
       scene.remove(animal.root);
       animal = next;

@@ -150,7 +150,7 @@ function makePointGeometry(geometry, pointCount) {
   return geometryOut;
 }
 
-export async function loadAnimal(kind, dof) {
+export async function loadAnimal(kind, dof, palette) {
   const model = models[kind];
   const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${model.file}`);
   const root = gltf.scene;
@@ -171,6 +171,7 @@ export async function loadAnimal(kind, dof) {
   bones.computeBoneTexture();
   const uniforms = {
     ...dof,
+    ...palette,
     uBones: { value: bones.boneMatrices.subarray(0, bones.bones.length * 16) },
     uTime: { value: 0 },
     uSize: { value: 1 },
@@ -337,6 +338,7 @@ export async function loadAnimal(kind, dof) {
     uniforms.uEnergy.value = settings.energy;
     uniforms.uPulse.value = settings.pulse;
     uniforms.uAperture.value = settings.aperture;
+    uniforms.uAccentAmount.value = settings.accent;
     uniforms.uColor.value.copy(tint);
     ghostStrength.value = settings.ghostLight;
     eyeUniforms.uPixelRatio.value = pixelRatio;

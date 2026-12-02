@@ -72,6 +72,9 @@ export const pointVertex = (boneCount) => /* glsl */ `
 
 export const pointFragment = /* glsl */ `
   uniform vec3 uColor;
+  uniform vec3 uHot;
+  uniform vec3 uAccent;
+  uniform float uAccentAmount;
   uniform float uEnergy;
   varying float vEnergy;
   varying float vSeed;
@@ -91,7 +94,9 @@ export const pointFragment = /* glsl */ `
       gl_FragColor = vec4(uColor * uEnergy * glow, coverage * uGhostLight * 0.72);
     #else
       float spark = step(0.985, vSeed);
-      vec3 color = mix(uColor, vec3(1.0, 0.91, 0.76), clamp(vEnergy * 0.27 + 0.56 * spark, 0.0, 0.84));
+      float accent = step(1.0 - 0.14 * uAccentAmount, vSeed);
+      vec3 color = mix(uColor, uHot, clamp(vEnergy * 0.27 + 0.56 * spark, 0.0, 0.84));
+      color = mix(color, uAccent, accent);
       gl_FragColor = vec4(color * uEnergy * (vEnergy + 1.7 * spark), coverage * (0.68 + 0.29 * spark));
     #endif
   }

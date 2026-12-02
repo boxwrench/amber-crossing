@@ -21,7 +21,7 @@ panel working. Check the result in a screenshot at a fixed camera before moving 
 - [x] **4. Eyes.** Locate the eye positions on each model, cut that region out of the
       occluder, and draw two small bright, slightly blurred points. This replaces the
       hidden wolf eyeballs (commit `af6b3cc`).
-- [ ] **5. Palette.** Define `base`, `hot` and `accent`. Sparks cool from `hot` to `base`
+- [x] **5. Palette.** Define `base`, `hot` and `accent`. Sparks cool from `hot` to `base`
       over their life, and about 7% of points pick the accent. Keep the Hue slider driving `base`.
 - [ ] **6. Camera.** Lower `minDistance` to about 1.0, add a "Close" preset (low camera,
       target at head height), and try turning MSAA off now that DoF softens the dots.

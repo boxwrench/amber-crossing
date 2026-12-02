@@ -13,6 +13,7 @@ const vertexShader = /* glsl */ `
   attribute vec4 aSpark;
   varying float vLight;
   varying float vSeed;
+  varying float vAge;
   varying float vBlur;
   varying float vGain;
 
@@ -20,6 +21,7 @@ const vertexShader = /* glsl */ `
     float elapsed = uTime - aSpark.x;
     float age = clamp(elapsed / aSpark.y, 0.0, 1.0);
     vSeed = aSpark.z;
+    vAge = age;
     vLight = smoothstep(0.0, 0.035, elapsed) * (1.0 - smoothstep(0.18, 1.0, age));
     if (aSpark.w >= uDensity || vLight <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -41,8 +43,12 @@ const vertexShader = /* glsl */ `
 
 const fragmentShader = /* glsl */ `
   uniform vec3 uTint;
+  uniform vec3 uHot;
+  uniform vec3 uAccent;
+  uniform float uAccentAmount;
   varying float vLight;
   varying float vSeed;
+  varying float vAge;
   varying float vBlur;
   varying float vGain;
 
@@ -51,12 +57,14 @@ const fragmentShader = /* glsl */ `
     float core = 1.0 - smoothstep(0.12, 0.72, distanceToCore);
     float disc = 1.0 - smoothstep(0.3, 1.0, distanceToCore);
     float coverage = mix(core, disc, vBlur);
-    vec3 color = mix(uTint, vec3(1.0, 0.92, 0.76), 0.22 + 0.39 * vSeed);
+    float accent = step(1.0 - 0.14 * uAccentAmount, vSeed);
+    vec3 color = mix(uHot, uTint, clamp(vAge * (0.7 + 0.6 * vSeed), 0.0, 1.0));
+    color = mix(color, uAccent, accent);
     gl_FragColor = vec4(color * (1.1 + 1.55 * vSeed), coverage * vLight * vGain * 0.75);
   }
 `;
 
-export function makeSparkTrail(dof) {
+export function makeSparkTrail(dof, palette) {
   const origins = new THREE.BufferAttribute(new Float32Array(SPARK_COUNT * 3), 3);
   const sparks = new THREE.BufferAttribute(new Float32Array(SPARK_COUNT * 4), 4);
   origins.setUsage(THREE.DynamicDrawUsage);
@@ -67,6 +75,7 @@ export function makeSparkTrail(dof) {
 
   const uniforms = {
     ...dof,
+    ...palette,
     uTime: { value: 0 },
     uDensity: { value: 0 },
     uPixelRatio: { value: 1 },
