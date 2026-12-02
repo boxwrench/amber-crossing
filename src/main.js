@@ -5,7 +5,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { makeControls } from './ui/controls.js';
+import { registry, toSceneSettings } from './effects/index.js';
+import { readStateFromLocation } from './ui/share.js';
+import { bootPlayground } from './ui/playground-boot.js';
 import { makeFloor } from './scene/floor.js';
 import { loadAnimal } from './scene/animal.js';
 import { makeSparkTrail } from './scene/spark-trail.js';
@@ -87,7 +89,8 @@ async function start() {
   composer.insertPass(haze, 1);
   const water = makeWater(floor.stamps, [floor.mesh, fireflies.points, grass.points]);
   scene.add(floor.mesh, water.mesh, sparkTrail.points, fireflies.points, grass.points);
-  const requestedKind = params.get('model');
+  const sharedState = readStateFromLocation(registry);
+  const requestedKind = params.get('model') ?? sharedState?.model;
   const initialKind = requestedKind === 'wolf' || requestedKind === 'fox' ? requestedKind : 'fox';
   let animal = await loadAnimal(initialKind, dof, palette);
   const animals = new Map([[animal.kind, animal]]);
@@ -136,7 +139,16 @@ async function start() {
     stats.setQuality(quality.tier, quality.renderScale);
     visibility.invalidate();
   }
-  const settings = makeControls(apply);
+  let settings;
+  const { playground } = bootPlayground({
+    registry,
+    initial: sharedState,
+    onChange: (state) => {
+      settings = toSceneSettings(state);
+      apply(settings);
+    },
+  });
+  settings = toSceneSettings(playground.getState());
   function applyReproTime() {
     if (!reproTime) return;
     time = reproTime;
@@ -195,6 +207,7 @@ async function start() {
       apply(settings);
       applyReproTime();
       scene.add(animal.root);
+      playground.setModel(requested);
       status.textContent = '';
     } catch (error) {
       console.error(error);

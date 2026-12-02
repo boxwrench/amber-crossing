@@ -27,6 +27,7 @@ export function createPlayground({
   modelSelect,
   announce,
   presets = builtinPresets,
+  initial = null,
   onChange = () => {},
 } = {}) {
   if (!mount && typeof document !== 'undefined') mount = document.getElementById('playground');
@@ -35,13 +36,18 @@ export function createPlayground({
   if (!announce && typeof document !== 'undefined') announce = document.getElementById('ui-status');
 
   const byId = new Map(registry.map((entry) => [entry.meta.id, entry.meta]));
-  const initial = normalizeState({}, registry);
+  const normalizedInitial = normalizeState(initial, registry);
   const state = {
-    enabled: initial.enabled,
-    params: initial.params,
-    model: modelSelect ? modelSelect.value : 'fox',
-    preset: 'default',
+    enabled: normalizedInitial.enabled,
+    params: normalizedInitial.params,
+    flags: normalizedInitial.flags,
+    model: normalizedInitial.model,
+    preset: normalizedInitial.preset,
   };
+  if (modelSelect) {
+    const hasOption = Array.from(modelSelect.options).some((option) => option.value === state.model);
+    if (hasOption) modelSelect.value = state.model;
+  }
 
   const refs = new Map();
 
@@ -55,6 +61,7 @@ export function createPlayground({
     return {
       enabled: { ...state.enabled },
       params,
+      flags: { ...state.flags },
       model: state.model,
       preset: state.preset,
     };
@@ -229,6 +236,7 @@ export function createPlayground({
     const normalized = normalizeState(incoming, registry);
     state.enabled = normalized.enabled;
     state.params = normalized.params;
+    state.flags = normalized.flags;
     state.model = normalized.model;
     state.preset = typeof incoming.preset === 'string' ? incoming.preset : 'custom';
     enforceDependencies();
@@ -237,7 +245,25 @@ export function createPlayground({
       if (hasOption) modelSelect.value = state.model;
     }
     renderAll();
+    emit();
     return snapshot();
+  }
+
+  function setFlag(key, value) {
+    if (!Object.prototype.hasOwnProperty.call(state.flags, key)) return;
+    state.flags[key] = Boolean(value);
+    state.preset = 'custom';
+    emit();
+  }
+
+  function setModel(model) {
+    if (typeof model !== 'string') return;
+    state.model = model;
+    if (modelSelect) {
+      const hasOption = Array.from(modelSelect.options).some((option) => option.value === state.model);
+      if (hasOption) modelSelect.value = state.model;
+    }
+    emit();
   }
 
   for (const entry of registry) {
@@ -261,6 +287,8 @@ export function createPlayground({
 
   return {
     setState,
+    setFlag,
+    setModel,
     getState: snapshot,
     applyPreset,
     presets,
