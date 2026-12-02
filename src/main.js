@@ -8,6 +8,11 @@ import { makeControls } from './ui/controls.js';
 import { makeFloor } from './scene/floor.js';
 import { loadAnimal } from './scene/animal.js';
 import { makeSparkTrail } from './scene/spark-trail.js';
+// runtime: performance infrastructure
+import { createQuality } from './runtime/quality.js';
+import { createStats } from './runtime/stats.js';
+import { createBench } from './runtime/bench.js';
+import { createVisibility } from './runtime/visibility.js';
 import './ui/style.css';
 
 const status = document.getElementById('status');
@@ -65,19 +70,55 @@ async function start() {
   const reset = document.getElementById('reset');
   const modelSelect = document.getElementById('model');
 
+  // runtime: point density follows the adaptive quality tier
+  const tierDensity = { low: 0.45, medium: 0.7, high: 1 };
+  let densityScale = 1;
+
   function apply(settings) {
     tint.setHSL(settings.hue / 360, 0.89, 0.59, THREE.SRGBColorSpace);
-    animal.apply(settings, pixelRatio, tint);
+    const density = Math.max(1, Math.round(settings.density * densityScale));
+    animal.apply({ ...settings, density }, quality.pixelRatio, tint);
     floor.apply(settings, tint);
-    sparkTrail.apply(settings.showMesh ? 0 : settings.sparkTrail, tint, pixelRatio);
+    sparkTrail.apply(settings.showMesh ? 0 : settings.sparkTrail, tint, quality.pixelRatio);
     bloom.strength = settings.bloom;
+    stats.setPoints(density);
+    visibility.invalidate();
   }
   const settings = makeControls(apply);
+
+  // runtime: adaptive quality, stats strip, render-on-demand, benchmark
+  const stats = createStats();
+  const quality = createQuality({
+    renderer,
+    composer,
+    bloom,
+    onTier: (tier) => {
+      densityScale = tierDensity[tier] ?? 1;
+      apply(settings);
+    },
+  });
+  densityScale = tierDensity[quality.tier] ?? 1; // runtime: apply the starting tier
+  const visibility = createVisibility({
+    renderer,
+    camera,
+    orbit,
+    isPaused: () => paused,
+    onResume: () => {
+      previous = undefined;
+    },
+  });
+  const bench = createBench({
+    camera,
+    orbit,
+    quality,
+    stats,
+    onStart: () => setPaused(false),
+  });
 
   function resize() {
     const width = Math.max(1, viewport.clientWidth);
     const height = Math.max(1, viewport.clientHeight);
-    pixelRatio = Math.min(window.devicePixelRatio, 1.65);
+    pixelRatio = quality.pixelRatio; // runtime: adaptive pixel ratio
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(pixelRatio);
@@ -135,25 +176,36 @@ async function start() {
   });
   for (const control of [play, restart, reset, modelSelect]) control.disabled = false;
   setPaused(paused);
+  bench.start(); // runtime: ?bench=1 runs a 10 s orbit benchmark
 
   let previous;
-  renderer.setAnimationLoop((now) => {
-    const delta = previous === undefined ? 0 : Math.min((now - previous) / 1000, 0.05);
+  // runtime: named loop so visibility can restart it after a tab switch
+  const animationLoop = (now) => {
+    const frameMs = previous === undefined ? 0 : Math.max(0, now - previous);
+    const delta = previous === undefined ? 0 : Math.min(frameMs / 1000, 0.05);
     previous = now;
+    stats.sample(frameMs); // runtime:
+    if (quality.update(frameMs)) visibility.invalidate(); // runtime:
+    stats.setQuality(quality.tier, quality.renderScale); // runtime:
+    const render = visibility.needsRender();
     if (!paused) {
       time += delta;
       walkTime += delta * settings.speed;
     }
-    animal.update(time, walkTime, (point, strength) => floor.stamp(point, strength, time));
-    const z = animal.root.position.z;
-    camera.position.z += z - lastZ;
-    orbit.target.z += z - lastZ;
-    lastZ = z;
+    if (render) {
+      animal.update(time, walkTime, (point, strength) => floor.stamp(point, strength, time));
+      const z = animal.root.position.z;
+      camera.position.z += z - lastZ;
+      orbit.target.z += z - lastZ;
+      lastZ = z;
+      floor.update(animal.root.position, time);
+      sparkTrail.update(time, z, animal.sampleSparkOrigin);
+    }
     orbit.update();
-    floor.update(animal.root.position, time);
-    sparkTrail.update(time, z, animal.sampleSparkOrigin);
-    composer.render();
-  });
+    if (render) composer.render();
+  };
+  visibility.attach(animationLoop);
+  renderer.setAnimationLoop(animationLoop);
   status.textContent = '';
 }
 
