@@ -15,7 +15,7 @@
 import { createRequire } from 'node:module';
 import { spawn, spawnSync } from 'node:child_process';
 import {
-  existsSync, mkdirSync, readdirSync, statSync, writeFileSync,
+  existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,11 +45,42 @@ const REPRO = { yaw: 0.7, h: 2.35, d: 7.6, t: 2.4, model: 'fox' };
 // Effects whose change is easy to miss at a glance get a side-by-side too.
 const SUBTLE = new Set([
   'accent', 'animal-light', 'eyes', 'fireflies', 'fixed-head', 'footfalls',
-  'grade', 'mist',
+  'grade', 'mist', 'spark-trail',
 ]);
 
 const log = (message) => console.log(`[capture-effects] ${message}`);
 const force = process.argv.includes('--force');
+
+// Grass placement uses Math.random() at build time, so seed it before any
+// page script runs. Every load then produces the identical frame.
+const RANDOM_SEED = 0x9e3779b9;
+function seedRandomPage(page) {
+  return page.addInitScript((seed) => {
+    let state = seed | 0;
+    Math.random = function random() {
+      state = (state + 0x6D2B79F5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    // With ?capframes=N the animation clock advances exactly 1/60s per frame
+    // and then stops, so a live frame is still perfectly reproducible.
+    const stopAt = Number(new URLSearchParams(location.search).get('capframes'));
+    if (!Number.isFinite(stopAt) || stopAt <= 0) return;
+    window.__capture = { frames: 0, stopAt, frozen: false };
+    const realRAF = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = function requestAnimationFrame(callback) {
+      return realRAF(function onFrame(time) {
+        if (window.__capture.frames >= window.__capture.stopAt) {
+          window.__capture.frozen = true;
+          return;
+        }
+        window.__capture.frames += 1;
+        callback(window.__capture.frames * (1000 / 60), null);
+      });
+    };
+  }, RANDOM_SEED);
+}
 
 const defaultsState = normalizeState({}, registry);
 const togglable = registry.filter((entry) => !entry.meta.alwaysEnabled);
@@ -67,16 +98,17 @@ function presetState(preset) {
   }, registry);
 }
 
-function urlFor(state, { quality } = {}) {
+function urlFor(state, { quality, pause = true, capframes, t } = {}) {
   const query = new URLSearchParams({
     yaw: REPRO.yaw,
     h: REPRO.h,
     d: REPRO.d,
-    t: REPRO.t,
-    pause: '1',
+    t: t ?? REPRO.t,
     model: REPRO.model,
   });
+  if (pause) query.set('pause', '1');
   if (quality) query.set('quality', quality);
+  if (capframes) query.set('capframes', String(capframes));
   return `${BASE}/?${query.toString()}${encodeState(state, registry)}`;
 }
 
@@ -90,12 +122,13 @@ function walkFiles(dir) {
   return files;
 }
 
-function newestSourceMtime() {
-  const files = [...walkFiles(path.join(root, 'src')), fileURLToPath(import.meta.url)];
+function newestSourceMtime(includeScript = true) {
+  const files = [...walkFiles(path.join(root, 'src'))];
   for (const name of ['index.html', 'package.json', 'package-lock.json', 'vite.config.js']) {
     const file = path.join(root, name);
     if (existsSync(file)) files.push(file);
   }
+  if (includeScript) files.push(fileURLToPath(import.meta.url));
   let newest = 0;
   for (const file of files) {
     try {
@@ -115,9 +148,50 @@ function fresh(file, newest) {
   }
 }
 
-function ensureDist() {
-  if (existsSync(path.join(root, 'dist', 'index.html'))) return;
-  log('dist/ missing — building');
+function readClipDuration(file, clipName) {
+  const buffer = readFileSync(path.join(root, 'public', 'models', file));
+  const jsonLength = buffer.readUInt32LE(12);
+  const json = JSON.parse(buffer.subarray(20, 20 + jsonLength).toString('utf8'));
+  const animation = (json.animations || []).find((entry) => entry.name === clipName);
+  if (!animation) throw new Error(`animation "${clipName}" not found in ${file}`);
+  let duration = 0;
+  for (const sampler of animation.samplers || []) {
+    const accessor = json.accessors[sampler.input];
+    if (accessor && Array.isArray(accessor.max) && typeof accessor.max[0] === 'number') {
+      duration = Math.max(duration, accessor.max[0]);
+    }
+  }
+  if (!(duration > 0)) throw new Error(`animation "${clipName}" has no duration`);
+  return duration;
+}
+
+// A paw stamp only exists after a step event, which the frozen repro frame
+// never reaches. Start just before a touchdown and run a deterministic number
+// of frames so the on/off pair still matches exactly.
+function footfallsRepro() {
+  const manifest = JSON.parse(readFileSync(path.join(root, 'public', 'models', 'manifest.json'), 'utf8'));
+  const model = manifest.components.find((entry) => entry.id === REPRO.model) ?? manifest.components[0];
+  const duration = readClipDuration(model.file, model.clip);
+  const gait = registry.find((entry) => entry.meta.id === 'gait');
+  const speed = gait?.meta.params?.find((spec) => spec.key === 'speed')?.default ?? 0.7;
+  const phases = [...model.calibration.contactPhases].sort((a, b) => a - b);
+  let pair = [phases[0], phases[1]];
+  let closest = phases[1] - phases[0];
+  for (let index = 1; index < phases.length - 1; index += 1) {
+    const gap = phases[index + 1] - phases[index];
+    if (gap < closest) {
+      closest = gap;
+      pair = [phases[index], phases[index + 1]];
+    }
+  }
+  const target = (1 + pair[1]) * duration;
+  return { t: target / speed - 0.2, capframes: 14 };
+}
+
+function ensureDist(newestSrc) {
+  const index = path.join(root, 'dist', 'index.html');
+  if (existsSync(index) && statSync(index).mtimeMs >= newestSrc - 500) return;
+  log('dist missing or stale — building');
   const result = spawnSync('npm', ['run', 'build'], { cwd: root, stdio: 'inherit' });
   if (result.status !== 0) throw new Error('npm run build failed');
 }
@@ -162,6 +236,21 @@ async function shoot(page, url, out) {
     if (panel) panel.style.display = 'none';
   });
   await page.waitForTimeout(SETTLE_MS);
+  await page.screenshot({ path: out, type: 'jpeg', quality: JPEG_QUALITY });
+}
+
+async function shootLive(page, url, out) {
+  await page.goto(url, { waitUntil: 'load', timeout: 60000 });
+  await page.waitForFunction(() => {
+    const status = document.getElementById('status');
+    return (!status || status.textContent.trim() === '') &&
+      Boolean(window.__capture && window.__capture.frozen);
+  }, undefined, { timeout: 60000, polling: 250 });
+  await page.evaluate(() => {
+    const panel = document.getElementById('scene-panel');
+    if (panel) panel.style.display = 'none';
+  });
+  await page.waitForTimeout(200);
   await page.screenshot({ path: out, type: 'jpeg', quality: JPEG_QUALITY });
 }
 
@@ -249,7 +338,9 @@ function buildDoc() {
   lines.push('shipped presets. Each pair is the same frozen frame: the repro hooks in');
   lines.push('`src/main.js` (`yaw`, `h`, `d`, `t`, `pause`, `model`) hold the camera and walk time,');
   lines.push('and the URL-hash state from `src/ui/share.js` selects the effects. The control');
-  lines.push('panel is hidden so it never covers the scene.');
+  lines.push('panel is hidden so it never covers the scene. Footfalls are the exception: a paw');
+  lines.push('stamp only exists after a step event, so that pair runs a deterministic number of');
+  lines.push('frames up to a touchdown instead of using the frozen repro frame.');
   lines.push('');
   lines.push('![Shipped default look](media/effects/defaults.jpg)');
   lines.push('');
@@ -259,7 +350,7 @@ function buildDoc() {
   lines.push('node scripts/capture-effects.mjs');
   lines.push('```');
   lines.push('');
-  lines.push('The script builds `dist/` when it is missing, starts `vite preview` on port 4322,');
+  lines.push('The script rebuilds `dist/` when it is missing or older than `src/`, starts');
   lines.push('launches headless Firefox at 1280×800 through Playwright, captures the frames, and');
   lines.push('rewrites this page from the effect registry. Existing images are reused when they');
   lines.push('are newer than every file under `src/`, so re-runs are fast; pass `--force` to');
@@ -283,12 +374,16 @@ function buildDoc() {
 
 async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
-  const newest = newestSourceMtime();
+  const newest = newestSourceMtime(true);
+  const newestSrc = newestSourceMtime(false);
 
+  const footfalls = footfallsRepro();
   const jobs = [{ file: 'defaults.jpg', state: defaultsState }];
   for (const { meta } of togglable) {
-    jobs.push({ file: `${meta.id}-on.jpg`, state: stateFor(meta.id, true) });
-    jobs.push({ file: `${meta.id}-off.jpg`, state: stateFor(meta.id, false) });
+    const live = meta.controlId === 'footfalls';
+    const options = live ? { pause: false, t: footfalls.t, capframes: footfalls.capframes } : {};
+    jobs.push({ file: `${meta.id}-on.jpg`, state: stateFor(meta.id, true), live, options });
+    jobs.push({ file: `${meta.id}-off.jpg`, state: stateFor(meta.id, false), live, options });
   }
   for (const preset of presets) {
     if (preset.id === 'reset') continue;
@@ -304,7 +399,7 @@ async function main() {
     : jobs.filter((job) => !fresh(path.join(OUT_DIR, job.file), newest));
 
   if (pending.length > 0) {
-    ensureDist();
+    ensureDist(newestSrc);
     const server = startPreview();
     let browser;
     try {
@@ -312,10 +407,12 @@ async function main() {
       log(`capturing ${pending.length} frame(s)`);
       browser = await firefox.launch({ headless: true });
       const page = await browser.newPage({ viewport: VIEWPORT });
+      await seedRandomPage(page);
       page.on('pageerror', (error) => log(`pageerror: ${String(error).slice(0, 200)}`));
       for (const job of pending) {
         const out = path.join(OUT_DIR, job.file);
-        await shoot(page, urlFor(job.state, job), out);
+        const url = urlFor(job.state, job.options || {});
+        await (job.live ? shootLive : shoot)(page, url, out);
         log(`wrote ${path.relative(root, out)}`);
       }
     } finally {
