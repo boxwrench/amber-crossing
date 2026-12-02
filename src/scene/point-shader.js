@@ -8,7 +8,6 @@ export const pointVertex = (boneCount) => /* glsl */ `
   uniform float uPixelRatio;
   uniform float uPulse;
   uniform float uPatternScale;
-  uniform float uHighlight;
 
   attribute vec3 aCornerA, aCornerB, aCornerC;
   attribute vec4 aJointsA, aJointsB, aJointsC;
@@ -55,7 +54,7 @@ export const pointVertex = (boneCount) => /* glsl */ `
     #endif
     float shimmer = 0.75 + 0.25 * sin(uTime * 3.5 + aUvSeed.z * 84.0);
     vSeed = aUvSeed.z;
-    vEnergy = (0.22 + rim * 0.55 + marking * 0.72 + pow(wave, 5.0) * uPulse * 0.55 + uHighlight) * shimmer;
+    vEnergy = (0.22 + rim * 0.55 + marking * 0.72 + pow(wave, 5.0) * uPulse * 0.55) * shimmer;
 
     float perspective = 5.8 / max(1.25, -view.z);
     float size = mix(0.65, 1.3, vSeed * vSeed) + step(0.988, vSeed) * 0.5;

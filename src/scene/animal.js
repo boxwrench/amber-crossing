@@ -26,10 +26,10 @@ const models = {
     flankZ: -0.16,
     flankHeight: 0.31,
     flankWidth: 0.09,
+    hiddenMaterials: ['Eye_Amber'],
     pointParts: {
-      Fur: { fraction: 0.985, highlight: 0 },
-      Nose: { fraction: 0.004, highlight: 0 },
-      Eye_Amber: { fraction: 0.011, highlight: 0.45 },
+      Fur: 0.996,
+      Nose: 0.004,
     },
   },
 };
@@ -119,7 +119,12 @@ export async function loadAnimal(kind) {
   const root = gltf.scene;
   const meshes = [];
   root.traverse((object) => {
-    if (object.isSkinnedMesh) meshes.push(object);
+    if (!object.isSkinnedMesh) return;
+    if (model.hiddenMaterials?.includes(object.material.name)) {
+      object.visible = false;
+      return;
+    }
+    meshes.push(object);
   });
   const [body] = meshes;
   const walk = THREE.AnimationClip.findByName(gltf.animations, 'Walk');
@@ -151,10 +156,8 @@ export async function loadAnimal(kind) {
     const sourceMaterial = mesh.material;
     mesh.material = surface;
     mesh.frustumCulled = false;
-    const part = model.pointParts
-      ? model.pointParts[sourceMaterial.name]
-      : { fraction: 1, highlight: 0 };
-    if (!part) return { mesh, sourceMaterial };
+    const fraction = model.pointParts ? model.pointParts[sourceMaterial.name] : 1;
+    if (!fraction) return { mesh, sourceMaterial };
 
     const pointMaterial = {
       uniforms: {
@@ -162,7 +165,6 @@ export async function loadAnimal(kind) {
         uBind: { value: mesh.bindMatrix },
         uBindInverse: { value: mesh.bindMatrixInverse },
         uFur: { value: sourceMaterial.map },
-        uHighlight: { value: part.highlight },
       },
       defines: mesh.geometry.hasAttribute('color') ? { VERTEX_MARKINGS: 1 } : {},
       vertexShader,
@@ -171,7 +173,7 @@ export async function loadAnimal(kind) {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     };
-    const geometry = makePointGeometry(mesh.geometry, Math.floor(MAX_POINTS * part.fraction));
+    const geometry = makePointGeometry(mesh.geometry, Math.floor(MAX_POINTS * fraction));
     const points = new THREE.Points(geometry, new THREE.ShaderMaterial(pointMaterial));
     points.frustumCulled = false;
     points.renderOrder = 2;
@@ -186,7 +188,7 @@ export async function loadAnimal(kind) {
     ghostPoints.frustumCulled = false;
     ghostPoints.renderOrder = 1;
     mesh.add(ghostPoints, points);
-    return { mesh, sourceMaterial, geometry, points, ghostPoints, fraction: part.fraction };
+    return { mesh, sourceMaterial, geometry, points, ghostPoints, fraction };
   });
 
   const position = body.geometry.attributes.position;

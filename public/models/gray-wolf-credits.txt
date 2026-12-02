@@ -4,4 +4,4 @@ https://vinish.dev/free-3d-models/wolves-and-foxes#gray-wolf
 Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/
 
-The GLB is bundled unchanged. The application adds a point rendering and a moving root at runtime.
+The GLB is bundled unchanged. The application adds a point rendering and a moving root at runtime and hides the wolf's eyeball meshes.

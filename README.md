@@ -61,6 +61,6 @@ The project code is MIT licensed. The bundled GLB files carry their original lic
 - **Fox** from Khronos glTF Sample Assets. **PixelMannen** made the base model under CC0 1.0. **tomkranis** made the rig and animation, and **AsoboStudio** and **scurest** converted the model to glTF, under CC BY 4.0. [Upstream credits](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox) · [Bundled credits](public/models/fox-credits.txt)
 - **Gray Wolf** by **vinish.dev**, under CC BY 4.0. [Upstream credits](https://vinish.dev/free-3d-models/wolves-and-foxes#gray-wolf) · [Bundled credits](public/models/gray-wolf-credits.txt)
 
-Both GLB files are bundled unchanged. The application adds a point rendering and a moving root at runtime.
+Both GLB files are bundled unchanged. The application adds a point rendering and a moving root at runtime and hides the wolf’s eyeball meshes.
 
 Inspired by Mohamed’s browser experiment. [Phosphor](https://phosphor.zavrenn.workers.dev/)
