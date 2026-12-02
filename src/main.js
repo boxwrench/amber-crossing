@@ -26,12 +26,14 @@ async function start() {
   scene.background = new THREE.Color(0.005, 0.009, 0.015);
   const camera = new THREE.PerspectiveCamera(39, 1, 0.07, 105);
   const compact = matchMedia('(max-width: 680px)').matches;
+
+  // Debug/repro hooks: ?yaw=&h=&d=&ty=&t=&pause=1 freezes a reproducible frame.
+  const params = new URLSearchParams(location.search);
   const initialPosition = new THREE.Vector3(5.1, 2.55, 5.4).multiplyScalar(compact ? 1.28 : 1);
   const initialTarget = new THREE.Vector3(0, compact ? 0.43 : 0.85, 0.06);
+  if (params.has('ty')) initialTarget.y = Number(params.get('ty')) || 0;
   camera.position.copy(initialPosition);
 
-  // Debug/repro hooks: ?yaw=&h=&d=&t=&pause=1 freezes a reproducible frame.
-  const params = new URLSearchParams(location.search);
   const reproYaw = Number(params.get('yaw')) || 0;
   const reproHeight = params.has('h') ? Number(params.get('h')) : null;
   const reproDistance = params.has('d') ? Number(params.get('d')) : null;
@@ -70,7 +72,9 @@ async function start() {
   const floor = makeFloor(dof);
   const sparkTrail = makeSparkTrail(dof);
   scene.add(floor.mesh, sparkTrail.points);
-  let animal = await loadAnimal('fox', dof);
+  const requestedKind = params.get('model');
+  const initialKind = requestedKind === 'wolf' || requestedKind === 'fox' ? requestedKind : 'fox';
+  let animal = await loadAnimal(initialKind, dof);
   const animals = new Map([[animal.kind, animal]]);
   scene.add(animal.root);
 
@@ -85,6 +89,7 @@ async function start() {
   const restart = document.getElementById('restart');
   const reset = document.getElementById('reset');
   const modelSelect = document.getElementById('model');
+  modelSelect.value = initialKind;
 
   function apply(settings) {
     tint.setHSL(settings.hue / 360, 0.89, 0.59, THREE.SRGBColorSpace);

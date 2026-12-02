@@ -9,6 +9,7 @@ const sliders = [
   { key: 'pulse', label: 'Pulse amount', min: 0, max: 2, step: 0.05, value: 0.7 },
   { key: 'sparkTrail', label: 'Spark trail', min: 0, max: 1, step: 0.05, value: 0.55 },
   { key: 'ghostLight', label: 'Ghost light', min: 0, max: 1, step: 0.05, value: 0.3 },
+  { key: 'eyes', label: 'Eyes', min: 0, max: 1, step: 0.05, value: 1 },
   { key: 'hue', label: 'Hue', min: 0, max: 359, step: 1, value: 36, format: (value) => `${value}°` },
   { key: 'speed', label: 'Walk speed', min: 0.15, max: 1.5, step: 0.05, value: 0.7,
     format: (value) => `${value.toFixed(2)}×` },

@@ -18,7 +18,7 @@ panel working. Check the result in a screenshot at a fixed camera before moving 
       pass `vBlur` so the fragment blends from hot core to flat disc. Set focus each frame to
       camera-to-head distance. Add an "Aperture" slider (0 = off). Reuse the helper in the
       spark trail and floor.
-- [ ] **4. Eyes.** Locate the eye positions on each model, cut that region out of the
+- [x] **4. Eyes.** Locate the eye positions on each model, cut that region out of the
       occluder, and draw two small bright, slightly blurred points. This replaces the
       hidden wolf eyeballs (commit `af6b3cc`).
 - [ ] **5. Palette.** Define `base`, `hot` and `accent`. Sparks cool from `hot` to `base`

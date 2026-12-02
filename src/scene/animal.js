@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { pointVertex, pointFragment } from './point-shader.js';
 import { makeOccluderMaterial } from './occluder.js';
+import { dofGlsl } from './dof.js';
 
 const MAX_POINTS = 72000;
 const FOX_SCALE = 0.027;
@@ -16,6 +17,7 @@ const models = {
     flankZ: -5,
     flankHeight: 23,
     flankWidth: 6,
+    eyeOffsets: [[16, 10, 6], [16, 10, -6]],
   },
   wolf: {
     file: 'gray-wolf.glb',
@@ -32,6 +34,7 @@ const models = {
       Fur: 0.996,
       Nose: 0.004,
     },
+    eyeOffsets: [[0.0386, 0.0070, 0.1364], [-0.0386, 0.0070, 0.1364]],
   },
 };
 const pawQuadrants = [
@@ -40,6 +43,39 @@ const pawQuadrants = [
   { side: -1, end:  1 },
   { side:  1, end:  1 },
 ];
+
+const eyeVertex = /* glsl */ `
+  uniform float uSize;
+  uniform float uPixelRatio;
+  ${dofGlsl}
+  varying float vBlur;
+  varying float vGain;
+
+  void main() {
+    vec4 view = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * view;
+    float base = uSize * uPixelRatio * uProj * 2.0 / max(1.0, -view.z);
+    float blur;
+    gl_PointSize = clamp(dofSize(base, -view.z, blur), 1.0, 12.0);
+    vBlur = blur;
+    vGain = base * base / max(gl_PointSize * gl_PointSize, 1.0);
+  }
+`;
+
+const eyeFragment = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uIntensity;
+  varying float vBlur;
+  varying float vGain;
+
+  void main() {
+    float r = length(gl_PointCoord * 2.0 - 1.0);
+    float core = exp(-18.0 * r * r);
+    float halo = 1.0 - smoothstep(0.2, 1.0, r);
+    float alpha = core + halo * 0.35;
+    gl_FragColor = vec4(uColor * uIntensity * vGain, alpha);
+  }
+`;
 
 function makePointGeometry(geometry, pointCount) {
   const { position, uv, color, skinIndex, skinWeight } = geometry.attributes;
@@ -230,6 +266,35 @@ export async function loadAnimal(kind, dof) {
   const contact = new THREE.Vector3();
   let lastWalkTime = 0;
 
+  const eyeOffsets = model.eyeOffsets ?? [];
+  const eyeRadius = bodyHeight * model.scale * 0.025;
+  const eyeWorld = [new THREE.Vector3(), new THREE.Vector3()];
+  const eyeUniforms = {
+    ...dof,
+    uSize: { value: 3.2 },
+    uPixelRatio: { value: 1 },
+    uIntensity: { value: 2.0 },
+    uColor: { value: new THREE.Color() },
+  };
+  let eyePoints = null;
+  if (headBone && eyeOffsets.length === 2) {
+    const eyeGeometry = new THREE.BufferGeometry();
+    eyeGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+      ...eyeOffsets[0], ...eyeOffsets[1],
+    ]), 3));
+    eyePoints = new THREE.Points(eyeGeometry, new THREE.ShaderMaterial({
+      uniforms: eyeUniforms,
+      vertexShader: eyeVertex,
+      fragmentShader: eyeFragment,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    eyePoints.frustumCulled = false;
+    eyePoints.renderOrder = 3;
+    headBone.add(eyePoints);
+  }
+
   function pose(walkTime) {
     root.position.z = walkTime * model.strideLength * model.scale / walk.duration;
     mixer.setTime(walkTime % walk.duration);
@@ -254,6 +319,16 @@ export async function loadAnimal(kind, dof) {
     pose(walkTime);
     lastWalkTime = walkTime;
     uniforms.uTime.value = time;
+    if (eyePoints) {
+      for (let i = 0; i < 2; i++) {
+        eyeWorld[i].set(...eyeOffsets[i]).applyMatrix4(headBone.matrixWorld);
+      }
+      for (const material of occluders) {
+        material.uniforms.uEyeL.value.copy(eyeWorld[0]);
+        material.uniforms.uEyeR.value.copy(eyeWorld[1]);
+      }
+
+    }
   }
 
   function apply(settings, pixelRatio, tint) {
@@ -264,8 +339,13 @@ export async function loadAnimal(kind, dof) {
     uniforms.uAperture.value = settings.aperture;
     uniforms.uColor.value.copy(tint);
     ghostStrength.value = settings.ghostLight;
+    eyeUniforms.uPixelRatio.value = pixelRatio;
+    eyeUniforms.uIntensity.value = settings.eyes * 2.0;
+    eyeUniforms.uColor.value.copy(tint).lerp(new THREE.Color(1, 1, 1), 0.72);
+    if (eyePoints) eyePoints.visible = settings.eyes > 0 && !settings.showMesh;
     for (const { mesh, sourceMaterial, occluder, geometry, points, ghostPoints, fraction } of parts) {
       mesh.material = settings.showMesh ? sourceMaterial : occluder;
+      occluder.uniforms.uEyeRadius.value = settings.eyes > 0 && !settings.showMesh ? eyeRadius : 0;
       if (!points) continue;
       geometry.setDrawRange(0, Math.floor(settings.density * fraction));
       points.visible = !settings.showMesh;
