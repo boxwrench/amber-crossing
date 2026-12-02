@@ -2,7 +2,6 @@ const WARMUP_MS = 1500;
 const DURATION_MS = 10000;
 const AZIMUTH_SPEED = 0.6;
 const POLAR = 1.2;
-const MAX_FRAME_MS = 250;
 
 function percentile(sorted, p) {
   if (!sorted.length) return 0;
@@ -55,6 +54,7 @@ export function createBench({ camera, orbit, quality, stats, onStart }) {
       durationMs: DURATION_MS,
       avgMs: round(avg),
       p50Ms: round(percentile(sorted, 0.5)),
+      p75Ms: round(percentile(sorted, 0.75)),
       p95Ms: round(percentile(sorted, 0.95)),
       p99Ms: round(percentile(sorted, 0.99)),
       fps: avg > 0 ? round(1000 / avg) : 0,
@@ -66,6 +66,7 @@ export function createBench({ camera, orbit, quality, stats, onStart }) {
     console.table([
       { metric: 'avg', ms: result.avgMs },
       { metric: 'p50', ms: result.p50Ms },
+      { metric: 'p75', ms: result.p75Ms },
       { metric: 'p95', ms: result.p95Ms },
       { metric: 'p99', ms: result.p99Ms },
       { metric: 'effective fps', ms: result.fps },
@@ -97,7 +98,7 @@ export function createBench({ camera, orbit, quality, stats, onStart }) {
       return;
     }
 
-    if (frameMs > 0 && frameMs <= MAX_FRAME_MS) samples.push(frameMs);
+    if (frameMs > 0) samples.push(frameMs);
     const recorded = now - startedAt;
     if (recorded >= DURATION_MS) {
       finish();

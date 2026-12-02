@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { dofGlsl } from './dof.js';
+import { streamMaskGlsl } from './water.js';
 
 const STEP_SLOTS = 16;
 const STEP_LIFETIME = 2.5;
@@ -26,7 +27,9 @@ const fragmentShader = /* glsl */ `
   uniform float uViewportHeight;
   uniform float uAnimalLight;
   uniform float uLightK;
+  uniform float uWater;
   ${dofGlsl}
+  ${streamMaskGlsl}
   varying vec3 vWorld;
   varying float vViewZ;
 
@@ -90,7 +93,8 @@ const fragmentShader = /* glsl */ `
     }
 
     vec3 color = vec3(0.0035, 0.007, 0.011);
-    color += uTint * dots * (0.08 + exposure * 0.8);
+    float wet = uWater * streamMask(world);
+    color += uTint * dots * (0.08 + exposure * 0.8) * (1.0 - 0.82 * wet);
     color += uTint * uFootfalls * light * (0.35 + 0.65 * dots);
     float distanceToEye = length(vWorld - cameraPosition);
     float fog = 1.0 - exp(-0.014 * distanceToEye * distanceToEye);
@@ -110,6 +114,7 @@ export function makeFloor(dof) {
     uViewportHeight: { value: 1 },
     uAnimalLight: { value: 0.6 },
     uLightK: { value: 117.0 },
+    uWater: { value: 0 },
   };
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(180, 180),
@@ -127,6 +132,7 @@ export function makeFloor(dof) {
 
   return {
     mesh,
+    stamps: uniforms.uSteps,
     clear,
     stamp(point, strength, time) {
       steps[cursor].set(point.x, point.z, time, strength);
@@ -144,6 +150,7 @@ export function makeFloor(dof) {
       uniforms.uTint.value.copy(tint);
       uniforms.uFootfalls.value = Number(settings.footfalls);
       uniforms.uAnimalLight.value = settings.animalLight;
+      uniforms.uWater.value = settings.water ?? 0;
     },
   };
 }

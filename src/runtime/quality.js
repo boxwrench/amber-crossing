@@ -29,7 +29,7 @@ function startsMedium() {
   return coarse && (screenSmall || viewportSmall);
 }
 
-export function createQuality({ renderer, composer, bloom, onTier }) {
+export function createQuality({ renderer, composer }) {
   let mode = readMode();
   const baseDpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), DPR_CAP);
   let tierIndex = mode === 'auto' ? (startsMedium() ? 1 : 2) : TIERS.indexOf(mode);
@@ -48,17 +48,11 @@ export function createQuality({ renderer, composer, bloom, onTier }) {
     composer.setPixelRatio(ratio);
   }
 
-  function setTier(next) {
-    tierIndex = Math.min(Math.max(next, 0), TIERS.length - 1);
-    scaleIndex = 0;
-    onTier?.(tier());
-  }
-
   function stepDown() {
     if (scaleIndex < SCALE_STEPS.length - 1) {
       scaleIndex += 1;
     } else if (tierIndex > 0) {
-      setTier(tierIndex - 1);
+      tierIndex--;
     } else {
       return false;
     }
@@ -70,7 +64,7 @@ export function createQuality({ renderer, composer, bloom, onTier }) {
     if (scaleIndex > 0) {
       scaleIndex -= 1;
     } else if (tierIndex < TIERS.length - 1) {
-      setTier(tierIndex + 1);
+      tierIndex++;
     } else {
       return false;
     }
@@ -126,7 +120,6 @@ export function createQuality({ renderer, composer, bloom, onTier }) {
       tierIndex = TIERS.indexOf(mode);
       scaleIndex = 0;
       applyScale();
-      onTier?.(tier());
       return true;
     }
     return false;
