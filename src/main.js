@@ -95,7 +95,7 @@ async function start() {
   if (sharedState && sharedState.model !== initialKind) {
     sharedState.model = initialKind;
   }
-  let animal = await loadAnimal(initialKind, dof, palette);
+  let animal = await loadAnimal(initialKind, dof, palette, renderer);
   const animals = new Map([[animal.kind, animal]]);
   scene.add(animal.root);
 
@@ -221,7 +221,7 @@ async function start() {
     modelSelect.disabled = true;
     status.textContent = `Loading ${label.toLowerCase()}…`;
     try {
-      const next = animals.get(requested) ?? await loadAnimal(requested, dof, palette);
+      const next = animals.get(requested) ?? await loadAnimal(requested, dof, palette, renderer);
       animals.set(requested, next);
       scene.remove(animal.root);
       animal = next;

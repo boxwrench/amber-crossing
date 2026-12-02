@@ -1,26 +1,27 @@
 import * as THREE from 'three';
+import { BONE_TEXTURE_UNIFORM } from './bone-skinning.js';
 
-const vertexShader = (boneCount) => /* glsl */ `
-  uniform mat4 uBones[${boneCount}];
+const vertexShader = (skinning) => /* glsl */ `
+  ${skinning.glsl}
   uniform mat4 uBind;
   uniform mat4 uBindInverse;
   uniform float uPush;
 
   vec3 skin(vec3 corner, vec4 joints, vec4 weights) {
     vec4 p = uBind * vec4(corner, 1.0);
-    vec4 posed = (uBones[int(joints.x)] * p) * weights.x
-               + (uBones[int(joints.y)] * p) * weights.y
-               + (uBones[int(joints.z)] * p) * weights.z
-               + (uBones[int(joints.w)] * p) * weights.w;
+    vec4 posed = (boneMatrix(joints.x) * p) * weights.x
+               + (boneMatrix(joints.y) * p) * weights.y
+               + (boneMatrix(joints.z) * p) * weights.z
+               + (boneMatrix(joints.w) * p) * weights.w;
     return (uBindInverse * posed).xyz;
   }
 
   vec3 skinNormal(vec3 normal, vec4 joints, vec4 weights) {
     vec4 p = uBind * vec4(normal, 0.0);
-    vec4 posed = (uBones[int(joints.x)] * p) * weights.x
-               + (uBones[int(joints.y)] * p) * weights.y
-               + (uBones[int(joints.z)] * p) * weights.z
-               + (uBones[int(joints.w)] * p) * weights.w;
+    vec4 posed = (boneMatrix(joints.x) * p) * weights.x
+               + (boneMatrix(joints.y) * p) * weights.y
+               + (boneMatrix(joints.z) * p) * weights.z
+               + (boneMatrix(joints.w) * p) * weights.w;
     return (uBindInverse * posed).xyz;
   }
 
@@ -56,19 +57,21 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-export function makeOccluderMaterial(boneCount, bonesUniform, mesh, push, colorUniform) {
+export function makeOccluderMaterial(skinning, bonesUniform, boneTextureUniform, mesh, push, colorUniform) {
+  const uniforms = {
+    uBind: { value: mesh.bindMatrix },
+    uBindInverse: { value: mesh.bindMatrixInverse },
+    uPush: { value: push },
+    uColor: colorUniform,
+    uEyeL: { value: new THREE.Vector3(1e9, 0, 0) },
+    uEyeR: { value: new THREE.Vector3(1e9, 0, 0) },
+    uEyeRadius: { value: 0 },
+  };
+  if (skinning.useTexture) uniforms[BONE_TEXTURE_UNIFORM] = boneTextureUniform;
+  else uniforms.uBones = bonesUniform;
   return new THREE.ShaderMaterial({
-    uniforms: {
-      uBones: bonesUniform,
-      uBind: { value: mesh.bindMatrix },
-      uBindInverse: { value: mesh.bindMatrixInverse },
-      uPush: { value: push },
-      uColor: colorUniform,
-      uEyeL: { value: new THREE.Vector3(1e9, 0, 0) },
-      uEyeR: { value: new THREE.Vector3(1e9, 0, 0) },
-      uEyeRadius: { value: 0 },
-    },
-    vertexShader: vertexShader(boneCount),
+    uniforms,
+    vertexShader: vertexShader(skinning),
     fragmentShader,
   });
 }

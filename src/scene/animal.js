@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { pointVertex, pointFragment } from './point-shader.js';
 import { makeOccluderMaterial } from './occluder.js';
+import { boneSkinningGlsl, BONE_TEXTURE_UNIFORM } from './bone-skinning.js';
 import { dofGlsl } from './dof.js';
 
 const MAX_POINTS = 72000;
@@ -393,7 +394,7 @@ function makePointGeometry(geometry, pointCount) {
   return geometryOut;
 }
 
-export async function loadAnimal(kind, dof, palette) {
+export async function loadAnimal(kind, dof, palette, renderer) {
   const model = await resolveModel(kind);
   let gltf;
   try {
@@ -472,10 +473,22 @@ export async function loadAnimal(kind, dof, palette) {
     throw new Error(`Model "${model.id}" has no contact phases and its walk clip could not be measured.`);
   }
 
+  // Bone matrices come from a float DataTexture on WebGL2 so the vertex shader
+  // needs no uBones uniform array; the array is the fallback where texelFetch or
+  // float textures are unavailable.
+  const skinning = boneSkinningGlsl(renderer, bones.bones.length);
+  console.info(
+    `[animal] ${model.id}: ${bones.bones.length} bones, ` +
+    `${skinning.vertexUniformVectors} vertex uniform vectors, ` +
+    `bone matrices from ${skinning.useTexture ? 'texture' : `uniform array (${skinning.uniformBones} bones)`}.`,
+  );
+  const boneTexture = { value: bones.boneTexture };
+  const bonesUniform = { value: bones.boneMatrices.subarray(0, skinning.uniformBones * 16) };
+  const boneUniform = skinning.useTexture ? { [BONE_TEXTURE_UNIFORM]: boneTexture } : { uBones: bonesUniform };
   const uniforms = {
     ...dof,
     ...palette,
-    uBones: { value: bones.boneMatrices.subarray(0, bones.bones.length * 16) },
+    ...boneUniform,
     uTime: { value: 0 },
     uSize: { value: 1 },
     uPixelRatio: { value: 1 },
@@ -485,7 +498,7 @@ export async function loadAnimal(kind, dof, palette) {
     uPatternScale: { value: scale / PATTERN_BASELINE_SCALE },
   };
   const ghostStrength = { value: 0 };
-  const vertexShader = pointVertex(bones.bones.length);
+  const vertexShader = pointVertex(skinning);
 
   body.geometry.computeBoundingBox();
   const bodyHeight = body.geometry.boundingBox.max.y - body.geometry.boundingBox.min.y;
@@ -495,8 +508,9 @@ export async function loadAnimal(kind, dof, palette) {
   const occluderFor = (mesh) => {
     if (!mesh.geometry.hasAttribute('normal')) mesh.geometry.computeVertexNormals();
     const material = makeOccluderMaterial(
-      bones.bones.length,
-      uniforms.uBones,
+      skinning,
+      bonesUniform,
+      boneTexture,
       mesh,
       bodyHeight * 0.0015,
       uniforms.uColor,
