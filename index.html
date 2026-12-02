@@ -14,7 +14,8 @@
         <p>Drag to orbit · Scroll to zoom · <a href="https://github.com/boxwrench/amber-crossing#license-and-model-credits">Source and credits</a></p>
       </header>
       <p id="status" role="status">Loading fox model…</p>
-      <aside class="panel" aria-label="Scene controls">
+      <aside class="panel" id="scene-panel" aria-label="Scene controls">
+        <button id="sheet-toggle" type="button" aria-expanded="true" aria-controls="settings">Effects</button>
         <details id="settings" open>
           <summary>Effect controls</summary>
           <label class="model-picker" for="model">
@@ -29,6 +30,14 @@
           <div id="sliders"></div>
           <label class="toggle"><input type="checkbox" id="footfalls" checked> Footfall effects</label>
           <label class="toggle"><input type="checkbox" id="show-mesh"> Show source mesh</label>
+          <div id="presets" class="presets" role="group" aria-label="Presets"></div>
+          <div id="playground" class="playground" aria-label="Effects"></div>
+          <div class="share">
+            <button id="share-link" type="button">Copy link</button>
+            <button id="share-json" type="button">Copy config (JSON)</button>
+          </div>
+          <p id="share-status" role="status" aria-live="polite"></p>
+          <p id="ui-status" role="status" aria-live="polite"></p>
         </details>
         <div class="transport">
           <button id="play" type="button" disabled>Pause</button>
@@ -38,5 +47,6 @@
       </aside>
     </main>
     <script type="module" src="/src/main.js"></script>
+    <script type="module" src="/src/ui/playground-boot.js"></script>
   </body>
 </html>
