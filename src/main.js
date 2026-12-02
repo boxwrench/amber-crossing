@@ -124,6 +124,7 @@ async function start() {
     composer.setPixelRatio(pixelRatio);
     composer.setSize(width, height);
     grade.uniforms.uResolution.value.set(width * pixelRatio, height * pixelRatio);
+    floor.setViewport(height * pixelRatio);
     apply(settings);
   }
   window.addEventListener('resize', resize);

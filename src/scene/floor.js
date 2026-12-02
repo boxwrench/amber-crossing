@@ -23,6 +23,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uSubject;
   uniform float uTime;
   uniform float uFootfalls;
+  uniform float uViewportHeight;
   ${dofGlsl}
   varying vec3 vWorld;
   varying float vViewZ;
@@ -31,27 +32,18 @@ const fragmentShader = /* glsl */ `
     return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
   }
 
-  vec3 stones(vec2 p) {
-    vec2 cell = floor(p);
-    vec2 local = fract(p);
-    float nearest = 8.0;
-    float next = 8.0;
-    vec2 stone = vec2(0.0);
-    for (int y = -1; y <= 1; y++) {
-      for (int x = -1; x <= 1; x++) {
-        vec2 side = vec2(float(x), float(y));
-        vec2 delta = side + mix(vec2(0.16), vec2(0.84), hash2(cell + side)) - local;
-        float distance2 = dot(delta, delta);
-        if (distance2 < nearest) {
-          next = nearest;
-          nearest = distance2;
-          stone = cell + side;
-        } else {
-          next = min(next, distance2);
-        }
-      }
-    }
-    return vec3(next - nearest, nearest, hash2(stone).x);
+  // Jittered lattice of soft dots. Falls back to the analytic mean coverage
+  // when a dot shrinks below a pixel so the ground stops shimmering.
+  float lattice(vec2 p, float radius, float cell, float worldPerPixel) {
+    vec2 q = p / cell;
+    vec2 cellId = floor(q);
+    vec2 local = fract(q);
+    vec2 center = 0.16 + 0.68 * hash2(cellId);
+    float d = length(local - center);
+    float dotShape = 1.0 - smoothstep(radius * 0.45, radius, d);
+    float mean = 3.14159 * radius * radius;
+    float sharp = smoothstep(worldPerPixel * 0.6, worldPerPixel * 1.7, cell * radius);
+    return mix(mean, dotShape, sharp);
   }
 
   float pad(vec2 p, vec2 center, vec2 size) {
@@ -69,13 +61,14 @@ const fragmentShader = /* glsl */ `
 
   void main() {
     vec2 world = vWorld.xz;
-    vec3 rock = stones(world * vec2(5.9, 5.0));
-    float edge = smoothstep(0.022, 0.135, rock.x);
+    float worldPerPixel = 2.0 * vViewZ / max(uProj * uViewportHeight, 1.0);
+    float coarse = lattice(world, 0.26, 0.070, worldPerPixel);
+    float fine = lattice(world + 31.7, 0.22, 0.040, worldPerPixel);
+    float dots = clamp(coarse + fine, 0.0, 1.0);
+    float blur = clamp(cocPixels(vViewZ) / 8.0, 0.0, 1.0);
+    dots = mix(dots, 0.13, blur * 0.6);
+
     float exposure = exp(-0.34 * length((world - uSubject.xz) * vec2(1.0, 0.65)));
-    float texture = mix(0.46, 1.48, rock.z) * edge * (1.0 - 0.24 * rock.y);
-    float blur = clamp(cocPixels(vViewZ) / 6.0, 0.0, 1.0);
-    texture = mix(texture, 0.85, blur * 0.7);
-    vec3 color = vec3(0.0043, 0.0095, 0.0145) + vec3(0.010, 0.019, 0.026) * exposure * texture;
     float light = 0.0;
 
     for (int i = 0; i < ${STEP_SLOTS}; i++) {
@@ -90,10 +83,12 @@ const fragmentShader = /* glsl */ `
       float distanceToRing = (radius - age * 0.65) / (0.020 + age * 0.022);
       float ripple = exp(-distanceToRing * distanceToRing - 1.9 * age);
       float glow = exp(-radius * 7.0 - age * 2.2);
-      light += stepData.w * (imprint * 0.65 + ripple * edge * 0.51 + glow * 0.14);
+      light += stepData.w * (imprint * 0.65 + ripple * dots * 0.51 + glow * 0.14);
     }
 
-    color += uTint * uFootfalls * light * mix(0.50, 1.0, texture);
+    vec3 color = vec3(0.0035, 0.007, 0.011);
+    color += uTint * dots * (0.08 + exposure * 0.48);
+    color += uTint * uFootfalls * light * (0.35 + 0.65 * dots);
     float distanceToEye = length(vWorld - cameraPosition);
     float fog = 1.0 - exp(-0.014 * distanceToEye * distanceToEye);
     gl_FragColor = vec4(mix(color, vec3(0.005, 0.009, 0.015), fog), 1.0);
@@ -109,6 +104,7 @@ export function makeFloor(dof) {
     uSubject: { value: new THREE.Vector3() },
     uTime: { value: 0 },
     uFootfalls: { value: 1 },
+    uViewportHeight: { value: 1 },
   };
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(180, 180),
@@ -135,6 +131,9 @@ export function makeFloor(dof) {
       mesh.position.z = subject.z;
       uniforms.uSubject.value.copy(subject);
       uniforms.uTime.value = time;
+    },
+    setViewport(height) {
+      uniforms.uViewportHeight.value = height;
     },
     apply(settings, tint) {
       uniforms.uTint.value.copy(tint);

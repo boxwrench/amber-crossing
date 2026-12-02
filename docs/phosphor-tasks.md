@@ -28,7 +28,7 @@ panel working. Check the result in a screenshot at a fixed camera before moving 
 
 ## Phase 2: the world
 
-- [ ] **7. Dot floor.** Replace the stone shader with jittered-lattice dots in the
+- [x] **7. Dot floor.** Replace the stone shader with jittered-lattice dots in the
       tangent plane at two scales, with CoC blur and an analytic-mean fallback to avoid
       shimmer. Keep the existing paw prints and ripples.
 - [ ] **8. Fireflies.** 20 to 60 slow drifting points near the animal, accent colour,
