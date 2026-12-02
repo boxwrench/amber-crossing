@@ -14,6 +14,12 @@ import { makeGrass } from './scene/grass.js';
 import { makeDofUniforms } from './scene/dof.js';
 import { makePaletteUniforms } from './scene/palette.js';
 import { GradeShader } from './scene/grade.js';
+import { AtmospherePass } from './scene/atmosphere.js';
+import { makeWater } from './scene/water.js';
+import { createBench } from './runtime/bench.js';
+import { createQuality } from './runtime/quality.js';
+import { createStats } from './runtime/stats.js';
+import { createVisibility } from './runtime/visibility.js';
 import './ui/style.css';
 
 const status = document.getElementById('status');
@@ -77,7 +83,10 @@ async function start() {
   const sparkTrail = makeSparkTrail(dof, palette);
   const fireflies = makeFireflies(dof, palette);
   const grass = makeGrass(dof);
-  scene.add(floor.mesh, sparkTrail.points, fireflies.points, grass.points);
+  const haze = new AtmospherePass(camera, floor.stamps);
+  composer.insertPass(haze, 1);
+  const water = makeWater(floor.stamps, [floor.mesh, fireflies.points, grass.points]);
+  scene.add(floor.mesh, water.mesh, sparkTrail.points, fireflies.points, grass.points);
   const requestedKind = params.get('model');
   const initialKind = requestedKind === 'wolf' || requestedKind === 'fox' ? requestedKind : 'fox';
   let animal = await loadAnimal(initialKind, dof, palette);
@@ -98,16 +107,34 @@ async function start() {
   const reset = document.getElementById('reset');
   const modelSelect = document.getElementById('model');
   modelSelect.value = initialKind;
+  const tierDensity = { low: 0.45, medium: 0.7, high: 1 };
+  let previous;
+  const stats = createStats();
+  const quality = createQuality({ renderer, composer });
+  const visibility = createVisibility({
+    renderer, camera, orbit,
+    isPaused: () => paused,
+    onResume: () => { previous = undefined; },
+  });
+  const bench = createBench({ camera, orbit, quality, stats, onStart: () => setPaused(false) });
 
   function apply(settings) {
     tint.setHSL(settings.hue / 360, 0.89, 0.59, THREE.SRGBColorSpace);
-    animal.apply(settings, pixelRatio, tint);
+    const density = Math.max(1, Math.round(settings.density * tierDensity[quality.tier]));
+    animal.apply({ ...settings, density }, pixelRatio, tint);
     floor.apply(settings, tint);
     sparkTrail.apply(settings.showMesh ? 0 : settings.sparkTrail, tint, pixelRatio);
     fireflies.apply(settings, pixelRatio);
     grass.apply(settings, tint, pixelRatio);
+    haze.apply(settings.haze ?? 0, tint, settings.footfalls);
+    water.apply(settings.water ?? 0, settings.footfalls);
     bloom.strength = settings.bloom;
+    bloom.enabled = settings.bloom > 0;
     grade.uniforms.uAmount.value = settings.grade;
+    grade.enabled = settings.grade > 0;
+    stats.setPoints(settings.showMesh ? 0 : density);
+    stats.setQuality(quality.tier, quality.renderScale);
+    visibility.invalidate();
   }
   const settings = makeControls(apply);
   function applyReproTime() {
@@ -121,7 +148,7 @@ async function start() {
   function resize() {
     const width = Math.max(1, viewport.clientWidth);
     const height = Math.max(1, viewport.clientHeight);
-    pixelRatio = Math.min(window.devicePixelRatio, 1.65);
+    pixelRatio = quality.pixelRatio;
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     dof.uProj.value = camera.projectionMatrix.elements[5];
@@ -131,6 +158,7 @@ async function start() {
     composer.setSize(width, height);
     grade.uniforms.uResolution.value.set(width * pixelRatio, height * pixelRatio);
     floor.setViewport(height * pixelRatio);
+    water.resize(width * pixelRatio, height * pixelRatio);
     apply(settings);
   }
   window.addEventListener('resize', resize);
@@ -139,6 +167,7 @@ async function start() {
   function setPaused(value) {
     paused = value;
     play.textContent = paused ? 'Play' : 'Pause';
+    visibility.invalidate();
   }
   play.addEventListener('click', () => setPaused(!paused));
   function rewind() {
@@ -195,11 +224,15 @@ async function start() {
   for (const control of [play, restart, closeView, reset, modelSelect]) control.disabled = false;
   setPaused(paused);
 
-  let previous;
-  renderer.setAnimationLoop((now) => {
-    const delta = previous === undefined ? 0 : Math.min((now - previous) / 1000, 0.05);
+  function animate(now) {
+    const frameMs = previous === undefined ? 0 : Math.max(0, now - previous);
+    const delta = Math.min(frameMs / 1000, 0.05);
     previous = now;
+    orbit.update();
+    if (!visibility.needsRender()) return;
     if (!paused) {
+      stats.sample(frameMs);
+      if (quality.update(frameMs)) resize();
       time += delta;
       walkTime += delta * settings.speed;
     }
@@ -215,9 +248,13 @@ async function start() {
     sparkTrail.update(time, z, animal.sampleSparkOrigin);
     fireflies.update(time, animal.root.position);
     grass.update(time, animal.root.position);
+    haze.update(animal.root.position, time);
+    water.update(time, z);
     grade.uniforms.uTime.value = time;
     composer.render();
-  });
+  }
+  visibility.attach(animate);
+  bench.start();
   status.textContent = '';
 }
 

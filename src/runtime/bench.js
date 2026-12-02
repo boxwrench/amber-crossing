@@ -109,7 +109,7 @@ export function createBench({ camera, orbit, quality, stats, onStart }) {
 
   function loop() {
     if (!running) return;
-    tick();
+    if (!document.hidden) tick();
     if (running) raf = requestAnimationFrame(loop);
   }
 
@@ -119,6 +119,7 @@ export function createBench({ camera, orbit, quality, stats, onStart }) {
     phase = 'warmup';
     startedAt = performance.now();
     last = startedAt;
+    hiddenAt = document.hidden ? startedAt : 0;
     samples = [];
     radius = Math.min(
       Math.max(camera.position.distanceTo(orbit.target), orbit.minDistance ?? 0),
@@ -144,7 +145,7 @@ export function createBench({ camera, orbit, quality, stats, onStart }) {
     const gap = hiddenAt ? performance.now() - hiddenAt : 0;
     if (gap > 0) startedAt += gap;
     hiddenAt = 0;
-    last = performance.now();
+    last = 0;
   });
 
   return {

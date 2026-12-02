@@ -33,6 +33,7 @@ export function createVisibility({ renderer, camera, orbit, isPaused, onResume }
 
   function attach(loopFn) {
     loop = loopFn;
+    if (!document.hidden) renderer.setAnimationLoop(loop);
   }
 
   function onVisibilityChange() {
@@ -42,6 +43,7 @@ export function createVisibility({ renderer, camera, orbit, isPaused, onResume }
     }
     if (loop) {
       onResume?.();
+      invalidate();
       renderer.setAnimationLoop(loop);
     }
   }

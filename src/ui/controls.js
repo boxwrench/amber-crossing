@@ -13,6 +13,8 @@ const sliders = [
   { key: 'fireflies', label: 'Fireflies', min: 0, max: 1, step: 0.05, value: 0.6 },
   { key: 'grass', label: 'Grass', min: 0, max: 1, step: 0.05, value: 0.5 },
   { key: 'animalLight', label: 'Animal light', min: 0, max: 1, step: 0.05, value: 0.6 },
+  { key: 'haze', label: 'Ground haze', min: 0, max: 1, step: 0.05, value: 0 },
+  { key: 'water', label: 'Stream reflections', min: 0, max: 1, step: 0.05, value: 0 },
   { key: 'hue', label: 'Hue', min: 0, max: 359, step: 1, value: 36, format: (value) => `${value}°` },
   { key: 'accent', label: 'Accent', min: 0, max: 1, step: 0.05, value: 0.5 },
   { key: 'speed', label: 'Walk speed', min: 0.15, max: 1.5, step: 0.05, value: 0.7,
