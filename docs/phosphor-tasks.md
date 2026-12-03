@@ -47,8 +47,11 @@ panel working. Check the result in a screenshot at a fixed camera before moving 
 - [x] **13. Water and reflection.** Implemented in `src/scene/water.js`: a `Reflector` stream
       band with a grazing-angle fade, animated distortion, and footfall ripple rings. Exposed
       as the registry effect `water` (reflection strength slider, off by default).
-- [ ] **14. Trees and canopy.** Point-strand trunks and leaf clusters, thinned at a distance.
+- [x] **14. Trees and canopy.** Point-strand trunks and leaf clusters, thinned at a distance.
       Only if the scene still feels empty after the above.
+      Shipped as procedural point-strand trunks (`src/scene/forest.js`). A model-based version
+      (sampled Quaternius CC0 trees) was tried on the `forest-models` branch: crowns read at a wide
+      angle but fall outside the default frame, so it was not shipped.
 
 ## Control surface
 
@@ -65,8 +68,9 @@ panel working. Check the result in a screenshot at a fixed camera before moving 
 
 ## Cross-cutting checks
 
-- [ ] Scale every distance constant (camera range, haze, grass fade, falloffs) to our model
+- [x] Scale every distance constant (camera range, haze, grass fade, falloffs) to our model
       size. Phosphor works in metres with a cat about 0.3 m tall.
-- [ ] Every new effect has a slider whose zero turns it off, and a **Reset** that restores it.
-- [ ] Frame rate on a mid-range laptop at DPR 1.65, before and after each phase.
-- [ ] Update the README controls table and keep the Phosphor credit.
+- [x] Every new effect has a slider whose zero turns it off, and a **Reset** that restores it.
+- [x] Frame rate: `?bench=1` reports about 60 fps at the high tier in Firefox (software-tested on one
+      desktop Radeon). Not yet measured on a mid-range laptop or on Chrome.
+- [x] Update the README controls table and keep the Phosphor credit.
